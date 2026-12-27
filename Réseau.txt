@@ -1,0 +1,23 @@
+# type  nom  parametres...
+junction J0
+gas      G1  pmax=60 rampe=20 cout=90 co2=0.4 initial=0
+coal     C1  pmax=30 rampe=5  cout=40 co2=0.95 initial=0
+junction J1
+solar    S1  pmax=50
+wind     W1  pmax=40
+battery  B1  pmax=25 capacite=100 rendement=0.9 soc=50
+junction J2
+house    H1  base=40 priorite=2
+factory  F1  base=30 priorite=3
+hospital HO1 base=8  priorite=1
+# line  nom  noeud1 noeud2 capacite
+line L1  J0 G1  80
+line L2  J0 J1  50
+line L3  J1 S1  60
+line L4  J1 W1  50
+line L5  J1 B1  30
+line L6  J0 J2  80
+line L7  J2 H1  50
+line L8  J2 F1  40
+line L9  J2 HO1 10
+line L10 J0 C1  40
