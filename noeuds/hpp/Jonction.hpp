@@ -2,5 +2,11 @@
 
 #include "noeuds/hpp/Node.hpp"
 
-class Jonction : public Node {
-};
+namespace pg
+{
+    class Jonction : public Node
+    {
+    public:
+        Jonction(const std::string &nom) : Node(nom) {}
+    };
+}

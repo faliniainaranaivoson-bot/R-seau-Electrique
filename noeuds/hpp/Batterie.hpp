@@ -3,20 +3,25 @@
 #include "commun/hpp/Quantity.hpp"
 #include "noeuds/hpp/Node.hpp"
 
-class Batterie : public Node {
-private:
-    Power pmax;
-    Energy Emax;
-    // TODO: à préciser - type de la constante eta = 0.9 (attribut non déclaré en attendant)
-    Energy E_cur;
-    Power P_ch;
-    Power P_dis;
+namespace pg
+{
+    class Batterie : public Node
+    {
+    private:
+        Power pmax;          // Puissance max en charge et en décharge
+        Energy emax;         // capacité totale en MWh
+        const float n = 0.9; // rendement appliqué au deux sens
+        Energy e_courant;    // énérgie initialement stocké
+        Power p_ch;          // puissance que le réseau donne pour charger la batterie
+        Power p_dis;         // puissance que la batterie donne au réseau pour le déchargement
 
-public:
-    // TODO: à préciser - paramètres et types de retour de setCharge et setDecharge
-    void setCharge();
-    void setDecharge();
-    // TODO: à préciser - type de dt et type de retour
-    void update(Duration dt);
-    Energy etat();
-};
+    public:
+        Batterie(const std::string &nom, Power pmax, Energy emax, Energy e_init);
+        void setCharge(Power p, Duration dt);
+        void setDecharge(Power p, Duration dt);
+        void avancerPas(Duration dt);
+        Energy Etat() const { return e_courant; };
+        Power getPch() const { return p_ch; };
+        Power getPdis() const { return p_dis; };
+    };
+}
