@@ -9,13 +9,14 @@ namespace pg
     class Scenario
     {
     private:
-        DynamicArray<float> nuages;
+        DynamicArray<float> nuages; 
         DynamicArray<float> vents;
 
     public:
-        float n(int t);
-        float v(int t);
-        // TODO: à préciser - type de retour
-        void load(std::string chemin);
+        static const int NB_PAS = 168;
+        float n(int t) const; // couverture nuageuse au pas t
+        float v(int t) const ; // vitesse du vent au pas t
+        
+        void load(const std::string &chemin);
     };
 }
