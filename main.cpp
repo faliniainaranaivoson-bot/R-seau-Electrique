@@ -66,11 +66,11 @@ public:
 // Renvoie true si le constructeur refuse ces valeurs avec une exception.
 // Quand une exception est lancée dans le try, l'objet n'est pas créé et le
 // programme passe directement au catch. Sans ce catch, il s'arrêterait net.
-bool creationRefusee(double max, double rampe, double cout, double emission)
+bool creationRefusee(double max, double rampe, double cout, double emission, double initiale = 0.0)
 {
     try
     {
-        PilotableTest p("F3", Power(max), Power(0.0), Power(rampe), cout, emission);
+        PilotableTest p("F3", Power(max), Power(initiale), Power(rampe), cout, emission);
     }
     catch (const std::invalid_argument &e)
     {
@@ -210,13 +210,10 @@ void testPilotable()
     // Zéro est une valeur valide : la création doit fonctionner.
     verifier(!creationRefusee(60.0, 20.0, 0.0, 0.0), "cout et emission nuls acceptes");
 
-    // Une puissance initiale de 100 est impossible avec pmax = 60. Si elle est
-    // acceptée, la borne basse vaut 100 - 20 = 80 et on injecte plus que pmax.
-    PilotableTest tropHaut("F4", Power(60.0), Power(100.0), Power(20.0), 90.0, 0.4);
-    tropHaut.reset();
-    tropHaut.setConsigne(Power(0.0));
-    std::cout << "injection obtenue : " << tropHaut.p_inj_actuelle() << " MW\n";
-    verifier(tropHaut.p_inj_actuelle() <= Power(60.0), "puissance initiale > pmax : injection <= pmax");
+    // Une puissance initiale de 100 est impossible avec pmax = 60 : exception.
+    // Une puissance initiale égale à pmax est valide.
+    verifier(creationRefusee(60.0, 20.0, 90.0, 0.4, 100.0), "puissance initiale > pmax refusee");
+    verifier(!creationRefusee(60.0, 20.0, 90.0, 0.4, 60.0), "puissance initiale = pmax acceptee");
 
     // La puissance initiale doit compter dès la création, sans appeler reset() :
     // en partant de 30, on doit pouvoir monter à 50.

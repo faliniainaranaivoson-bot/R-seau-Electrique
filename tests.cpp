@@ -67,6 +67,25 @@ bool puissanceRefusee(double valeur)
     return false;
 }
 
+// Même principe pour 10 MW multipliés ou divisés par un facteur négatif.
+bool facteurNegatifRefuse(bool division)
+{
+    Power p(10.0);
+    try
+    {
+        if (division)
+            p /= -2.0;
+        else
+            p *= -2.0;
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
+}
+
 // Même principe pour une batterie de 100 MWh, selon son stock initial.
 bool batterieRefusee(double stockInitial)
 {
@@ -120,6 +139,16 @@ void testQuantity()
     verifier(e == Energy(60.0), "Power * Duration = Energy");
 
     std::cout << "Affichage : " << a << " MW, " << e << " MWh\n";
+
+    // Un facteur négatif donnerait une quantité négative : il est refusé.
+    verifier(facteurNegatifRefuse(false), "*= -2 refuse");
+    verifier(facteurNegatifRefuse(true), "/= -2 refuse");
+
+    // La division par 0 donne 0 avec un message, pour / comme pour /=.
+    Power d(10.0);
+    d /= 0.0;
+    verifier(d == Power(0.0), "10 /= 0 vaut 0");
+    verifier(Power(10.0) / 0.0 == Power(0.0), "10 / 0 vaut 0");
 
     // Chaque ligne doit REFUSER de compiler : decommente-les une par une.
     // Power p = 50.0;

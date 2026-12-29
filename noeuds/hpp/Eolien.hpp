@@ -1,12 +1,11 @@
 #pragma once
 
 #include "commun/hpp/Quantity.hpp"
-#include "noeuds/hpp/Pilotable.hpp"
+#include "noeuds/hpp/NonPilotable.hpp"
 
 namespace pg
 {
-    // TODO: à préciser - l'UML relie Éolien à Pilotable ; NonPilotable attendu ?
-    class Eolien : public Pilotable
+    class Eolien : public NonPilotable
     {
     private:
         // TODO: à préciser - visibilité absente de l'UML

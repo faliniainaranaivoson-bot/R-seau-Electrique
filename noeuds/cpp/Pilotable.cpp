@@ -10,12 +10,16 @@ namespace pg
           rampe(r),
           cout(c),
           emis(emission),
-          p_initial(std::min(p_init, max)),
+          p_initial(p_init),
           p_precedente(p_initial)
     {
         if (c < 0 || emission < 0)
         {
             throw std::invalid_argument(n + " : cout et emission doivent etre positifs");
+        }
+        if (p_init > max)
+        {
+            throw std::invalid_argument(n + " : la puissance initiale ne doit pas depasser la puissance max");
         }
     }
 

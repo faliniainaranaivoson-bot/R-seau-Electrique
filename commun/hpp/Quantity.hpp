@@ -85,7 +85,7 @@ namespace pg
     {
         if (facteur == 0)
         {
-            std::cerr << "Le diviseur ne doit pas être null";
+            std::cerr << "Le diviseur ne doit pas être null\n";
             return Quantity<Tag>(0.0);
         }
         return Quantity<Tag>(value / facteur);
@@ -108,23 +108,16 @@ namespace pg
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator*=(double facteur)
     {
-        value *= facteur;
+        // passe par * : un facteur negatif lance une exception
+        *this = *this * facteur;
         return *this;
     }
 
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator/=(double facteur)
     {
-        if (facteur == 0)
-        {
-            std::cerr << "Le diviseur ne doit pas être null";
-            value = 0;
-        }
-        else
-        {
-            value /= facteur;
-        }
-
+        // passe par / : meme regle pour un diviseur nul ou negatif
+        *this = *this / facteur;
         return *this;
     }
 
