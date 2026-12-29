@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ostream>
+#include <iostream>
 namespace pg
 {
     struct PowerTag
@@ -21,7 +22,16 @@ namespace pg
 
     public:
         Quantity() : value(0.0) {}
-        explicit Quantity(double v) : value(v) {};
+        explicit Quantity(double v)
+        {
+            if (v < 0)
+            {
+                std::cerr << "La valeur ne peut pas être négatif";
+                value = 0;
+                return;
+            }
+            value = v;
+        };
 
         // ~Quantity();
 
@@ -86,7 +96,7 @@ namespace pg
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator-=(const Quantity<Tag> &autre)
     {
-        value -= autre.value;
+        value = (value < autre.value) ? 0 : value - autre.value;
         return *this;
     }
 
@@ -100,7 +110,16 @@ namespace pg
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator/=(double facteur)
     {
-        value /= facteur;
+        if (facteur == 0)
+        {
+            std::cerr << "Le diviseur ne doit pas être null";
+            value = 0;
+        }
+        else
+        {
+            value /= facteur;
+        }
+
         return *this;
     }
 
