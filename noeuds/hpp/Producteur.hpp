@@ -14,7 +14,7 @@ namespace pg
         Power p_inj; // puissance que l'equipement injecte au réseau
 
     public:
-        Producteur(std::string n, Power p);
+        Producteur(const std::string &n, Power p);
         virtual Power p_disp(int t, Scenario &sc) = 0;
         virtual bool pilotable() const = 0;
         Power p_inj_actuelle() const;

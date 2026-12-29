@@ -1,16 +1,20 @@
-// Tests des classes déjà terminées : Quantity et Batterie.
+// Tests des classes déjà terminées : Quantity, Batterie et Producteur.
 // Ce fichier est un programme à part, avec son propre main. Il ne faut donc pas
 // le compiler avec main.cpp, qui contient le test de la classe en cours.
 //
 // Pour le lancer, depuis la racine du projet :
-//   g++ -std=c++17 -I. tests.cpp noeuds/cpp/Node.cpp noeuds/cpp/Batterie.cpp -o tests.exe
+//   g++ -std=c++17 -I. tests.cpp noeuds/cpp/Node.cpp noeuds/cpp/Batterie.cpp noeuds/cpp/Producteur.cpp -o tests.exe
 //   .\tests.exe
 
 #include <cmath>    // std::abs
 #include <iostream> // std::cout
 #include <memory>   // std::unique_ptr
+#include <stdexcept> // std::invalid_argument
+#include <string>
+#include <type_traits> // std::is_abstract
 #include "commun/hpp/Quantity.hpp"
 #include "noeuds/hpp/Batterie.hpp"
+#include "noeuds/hpp/Producteur.hpp"
 
 // Ces using évitent d'écrire pg:: devant chaque type.
 using pg::Batterie;
@@ -18,6 +22,8 @@ using pg::Duration;
 using pg::Energy;
 using pg::Node;
 using pg::Power;
+using pg::Producteur;
+using pg::Scenario;
 
 // =================================================================
 //  OUTILS DE TEST
@@ -43,6 +49,37 @@ template <class Tag>
 bool proche(const pg::Quantity<Tag> &q, double attendu)
 {
     return std::abs(q.getValue() - attendu) < 1e-4;
+}
+
+// Renvoie true si Power refuse cette valeur avec une exception.
+// Sans le catch, l'exception arrêterait tout le programme.
+bool puissanceRefusee(double valeur)
+{
+    try
+    {
+        Power p(valeur);
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
+}
+
+// Même principe pour une batterie de 100 MWh, selon son stock initial.
+bool batterieRefusee(double stockInitial)
+{
+    try
+    {
+        Batterie b("F1", Power(25.0), Energy(100.0), Energy(stockInitial));
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
 }
 
 // =================================================================
@@ -228,20 +265,18 @@ void testBatterie()
     // =================================================================
     //  ÉTAPE 7 : REFUSER LES VALEURS NÉGATIVES
     // =================================================================
-    // Le constructeur de Quantity remplace une valeur négative par 0 et affiche
-    // un message. Les messages d'erreur sont donc normaux dans cette étape.
-    std::cout << "\n--- Etape 7 : valeurs negatives (messages d'erreur attendus) ---\n";
-    const Power negative(-5.0);
-    std::cout << '\n';
-    verifier(proche(negative, 0.0), "Power(-5) vaut 0");
+    // Créer une quantité négative est une erreur : le constructeur de Quantity
+    // lance une exception. Zéro reste une valeur valide.
+    std::cout << "\n--- Etape 7 : valeurs negatives ---\n";
+    verifier(puissanceRefusee(-5.0), "Power(-5) refusee");
+    verifier(!puissanceRefusee(0.0), "Power(0) acceptee");
 
-    // operator- crée son résultat avec le constructeur : -20 devient donc 0.
+    // Une soustraction n'est pas une erreur de saisie : elle ne lance pas
+    // d'exception, mais son résultat s'arrête à 0.
     const Power difference = Power(10.0) - Power(30.0);
-    std::cout << '\n';
     verifier(proche(difference, 0.0), "10 - 30 vaut 0");
 
-    // operator-= modifie value directement, sans passer par le constructeur.
-    // Il fait donc sa propre vérification, sans afficher de message.
+    // operator-= suit la même règle (operator- l'utilise pour son calcul).
     Power p(10.0);
     p -= Power(30.0);
     // std::cout << p;
@@ -253,10 +288,11 @@ void testBatterie()
     // Quoi qu'il arrive, le stock doit rester inférieur ou égal à la capacité.
     std::cout << "\n--- Etape 8 : failles connues ---\n";
 
-    // Le stock de départ (150) dépasse la capacité (100) : le constructeur doit
-    // le ramener à 100 et afficher un message.
-    Batterie tropPleine("F1", Power(25.0), Energy(100.0), Energy(150.0));
-    verifier(tropPleine.Etat().getValue() <= 100.0, "stock initial 150 ramene a la capacite");
+    // Un stock de départ supérieur à la capacité (100) est impossible : le
+    // constructeur lance une exception. Un stock égal à la capacité est valide.
+    verifier(batterieRefusee(150.0), "stock initial 150 refuse");
+    verifier(batterieRefusee(-10.0), "stock initial negatif refuse");
+    verifier(!batterieRefusee(100.0), "stock initial 100 = capacite accepte");
 
     // p_ch est calculée pour remplir la batterie en un seul pas. Si on avance une
     // deuxième fois sans rappeler setCharge, p_ch n'a pas changé : avancerPas doit
@@ -269,6 +305,137 @@ void testBatterie()
     verifier(deuxPas.Etat().getValue() <= 100.0 + 1e-4, "deux pas de suite : stock <= capacite");
 }
 
+// =================================================================
+//  TEST DE PRODUCTEUR
+// =================================================================
+// Producteur est abstraite : p_disp et pilotable sont virtuelles pures (= 0),
+// donc on ne peut pas créer de Producteur directement. On écrit ici une classe
+// fille minimale, qui sert seulement à tester le code hérité de Producteur.
+class ProducteurTest : public Producteur
+{
+private:
+    bool estPilotable;
+
+public:
+    ProducteurTest(std::string n, Power p, bool pilotable) : Producteur(n, p), estPilotable(pilotable) {}
+
+    // Version simplifiée : toute la puissance max est toujours disponible.
+    // Les paramètres n'ont pas de nom, car ils ne sont pas utilisés.
+    Power p_disp(int, Scenario &) override { return pmax; }
+    bool pilotable() const override { return estPilotable; }
+};
+
+void testProducteur()
+{
+    // =================================================================
+    //  ÉTAPE 1 : CRÉER UN PRODUCTEUR
+    // =================================================================
+    // On reprend S1 dans Réseau.txt : un producteur solaire de 50 MW maximum.
+    // Un producteur solaire n'est pas pilotable : on ne commande pas le soleil.
+    std::cout << "\n--- Etape 1 : creation ---\n";
+    ProducteurTest s("S1", Power(50.0), false);
+
+    // getNom() est définie dans Node : ce test vérifie donc aussi l'héritage.
+    verifier(s.getNom() == "S1", "le nom est S1");
+    // On n'a encore rien demandé : le producteur n'injecte rien sur le réseau.
+    verifier(proche(s.p_inj_actuelle(), 0.0), "puissance injectee nulle au depart");
+
+    // =================================================================
+    //  ÉTAPE 2 : INJECTER UNE PUISSANCE AUTORISÉE
+    // =================================================================
+    // setInjection fixe la puissance envoyée au réseau. Tant qu'elle ne dépasse
+    // pas pmax, elle doit être acceptée telle quelle.
+    std::cout << "\n--- Etape 2 : injection normale ---\n";
+    s.setInjection(Power(30.0));
+    verifier(proche(s.p_inj_actuelle(), 30.0), "demande 30 -> injecte 30 MW");
+
+    // La nouvelle valeur remplace l'ancienne, elle ne s'y ajoute pas :
+    // on attend 10, et non 30 + 10 = 40.
+    s.setInjection(Power(10.0));
+    verifier(proche(s.p_inj_actuelle(), 10.0), "demande 10 ensuite -> injecte 10 MW, pas 40");
+
+    // On doit aussi pouvoir arrêter complètement la production.
+    s.setInjection(Power(0.0));
+    verifier(proche(s.p_inj_actuelle(), 0.0), "demande 0 -> production arretee");
+
+    // =================================================================
+    //  ÉTAPE 3 : RESPECTER LA PUISSANCE MAX
+    // =================================================================
+    // On teste autour de la limite, car c'est là que se cachent souvent les
+    // erreurs, par exemple un >= écrit à la place d'un >.
+    std::cout << "\n--- Etape 3 : limite pmax (un message d'erreur attendu) ---\n";
+
+    // Exactement pmax : c'est autorisé, donc sans message d'erreur.
+    s.setInjection(Power(50.0));
+    verifier(proche(s.p_inj_actuelle(), 50.0), "demande 50 = pmax -> acceptee");
+
+    // Au-dessus de pmax : la puissance est ramenée à 50, avec un message.
+    // On repasse d'abord à 0, sinon p_inj vaudrait déjà 50 et le test
+    // réussirait même si setInjection ne faisait rien.
+    s.setInjection(Power(0.0));
+    s.setInjection(Power(80.0));
+    std::cout << '\n';
+    verifier(proche(s.p_inj_actuelle(), 50.0), "demande 80 -> limitee a pmax = 50 MW");
+
+    // =================================================================
+    //  ÉTAPE 4 : REFUSER UNE PUISSANCE NÉGATIVE
+    // =================================================================
+    // Power(-20) lance une exception avant même l'appel de setInjection : la
+    // puissance injectée doit donc garder sa valeur précédente.
+    std::cout << "\n--- Etape 4 : puissance negative ---\n";
+    s.setInjection(Power(30.0));
+    bool refusee = false;
+    try
+    {
+        s.setInjection(Power(-20.0));
+    }
+    catch (const std::invalid_argument &)
+    {
+        refusee = true;
+    }
+    verifier(refusee, "demande -20 refusee");
+    verifier(proche(s.p_inj_actuelle(), 30.0), "l'injection reste a 30 MW");
+
+    // =================================================================
+    //  ÉTAPE 5 : DEUX PRODUCTEURS INDÉPENDANTS
+    // =================================================================
+    // Chaque producteur a ses propres attributs : agir sur l'un ne doit rien
+    // changer pour l'autre. G1 est la centrale à gaz de Réseau.txt (60 MW).
+    std::cout << "\n--- Etape 5 : producteurs independants ---\n";
+    ProducteurTest g("G1", Power(60.0), true);
+    s.setInjection(Power(20.0));
+    g.setInjection(Power(55.0));
+    verifier(proche(s.p_inj_actuelle(), 20.0), "S1 injecte toujours 20 MW");
+    verifier(proche(g.p_inj_actuelle(), 55.0), "G1 injecte 55 MW");
+
+    // =================================================================
+    //  ÉTAPE 6 : CLASSE ABSTRAITE ET POLYMORPHISME
+    // =================================================================
+    // is_abstract est vrai si la classe a au moins une méthode virtuelle pure :
+    // il est alors impossible d'écrire Producteur p("P", Power(10.0));
+    std::cout << "\n--- Etape 6 : polymorphisme ---\n";
+    verifier(std::is_abstract<Producteur>::value, "Producteur est abstraite");
+
+    // On manipule les deux objets par une référence vers Producteur. Comme
+    // pilotable() est virtuelle, c'est bien la version de la classe fille qui
+    // est appelée, et chacun donne sa propre réponse.
+    Producteur &solaire = s;
+    Producteur &gaz = g;
+    verifier(!solaire.pilotable(), "S1 (solaire) n'est pas pilotable");
+    verifier(gaz.pilotable(), "G1 (gaz) est pilotable");
+
+    // Le réseau stockera ses éléments dans des Node*. unique_ptr détruit l'objet
+    // à la fin du bloc { }, correctement parce que ~Node() est virtual.
+    // Ce test ne mesure pas les fuites mémoire.
+    {
+        std::unique_ptr<Node> noeud = std::make_unique<ProducteurTest>("C1", Power(30.0), true);
+        verifier(noeud->getNom() == "C1", "acces au nom via un Node");
+    }
+
+    // p_disp n'est pas testée : elle a besoin d'un Scenario, et cette classe ne
+    // compile pas encore (elle dépend de DynamicArray).
+}
+
 int main()
 {
     std::cout << "\n===== QUANTITY =====\n";
@@ -276,6 +443,9 @@ int main()
 
     std::cout << "\n===== BATTERIE =====\n";
     testBatterie();
+
+    std::cout << "\n===== PRODUCTEUR =====\n";
+    testProducteur();
 
     std::cout << '\n'
               << echecs << " echec(s)\n";

@@ -5,20 +5,27 @@
 
 namespace pg
 {
-    // TODO: à préciser - visibilités absentes de l'UML
-    // TODO: à préciser - redéfinition de pilotable() absente de l'UML
     class Pilotable : public Producteur
     {
     protected:
-        Power rho;
-        Power cout; // TODO: à préciser - un coût est-il bien une Power ?
-        Power emis; // TODO: à préciser - une émission est-elle bien une Power ?
-        Power P0;
-        Power Ppre;
+        Power rampe;        // vitesse max de variation
+        double cout;        // coût
+        double emis;        // facteur d'émission
+        Power p_initial;    // puissance au pas -1, c'est avant la simulation
+        Power p_precedente; // puissance au pas t-1, pour la rampe
+        // constructeur reservé aux classes filles
+        Pilotable(const std::string &n, Power max, Power p_initial, Power rampe, double cout, double emission);
 
     public:
-        // TODO: à préciser - nom complet, paramètres et type de retour (l'UML indique setCons. (ramp OK))
-        void setConsigne();
+        bool pilotable() const override;
+        // Power p_disp(int t, Scenario &sc) override;
+        void setConsigne(Power cible);
+        double coutInstant(Duration dt) const;
+        double emissionInstant(Duration dt) const;
+        double getCout() const;
+        double getEmis() const;
+        void avancer();
+        void reset();
         virtual ~Pilotable() = default;
     };
 }

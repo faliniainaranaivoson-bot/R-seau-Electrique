@@ -1,21 +1,18 @@
 #include "noeuds/hpp/Batterie.hpp"
 #include <iostream>
 #include <algorithm>
+#include <stdexcept>
+
 namespace pg
 {
     // cas rencontré pendant les tests(d'où le rajout de la condition)
     // l'energie initialement stocké pouvait être supérieur à l'energie max qu'on peut stocké
     Batterie::Batterie(const std::string &nom, Power pmax, Energy emax, Energy e_init)
-        : Node(nom), pmax(pmax), emax(emax)
+        : Node(nom), pmax(pmax), emax(emax), e_courant(e_init)
     {
-        if (emax < e_init)
+        if (e_init > emax)
         {
-            std::cerr << "l'energie initialement stocké ne devrait pas être supérieur à l'energie max qu'on peut stocké";
-            e_courant = emax;
-        }
-        else
-        {
-            e_courant = e_init;
+            throw std::invalid_argument(nom + " : l'energie initiale ne doit pas depasser la capacite max");
         }
     }
 
