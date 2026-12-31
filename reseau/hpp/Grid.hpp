@@ -15,8 +15,8 @@ namespace pg
     class Grid
     {
     private:
-        DynamicArray<Node*> noeuds;
-        DynamicArray<Line*> lignes;
+        DynamicArray<std::unique_ptr<Node>> noeuds;
+        DynamicArray<std::unique_ptr<Line>> lignes;
         Node* racine = nullptr;
 
         double parcourir(Node *noeud, const Line *venue, DynamicArray<Node *> &vus);
