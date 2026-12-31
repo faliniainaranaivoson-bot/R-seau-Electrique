@@ -22,7 +22,7 @@ namespace pg
         void setConsigne(Power cible);
         double coutInstant(Duration dt) const;
         double emissionInstant(Duration dt) const;
-        double getCout() const;
+        double getCout() const; // getters à supprimer si pas utiles dans la simulation finale
         double getEmis() const;
         void avancer();
         void reset();

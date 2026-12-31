@@ -15,7 +15,7 @@ namespace pg
 
     public:
         Producteur(const std::string &n, Power p);
-        virtual Power p_disp(int t, Scenario &sc) = 0;
+        virtual Power p_disp(int t, const Scenario &sc) const = 0;
         virtual bool pilotable() const = 0;
         Power p_inj_actuelle() const;
         void setInjection(Power p);

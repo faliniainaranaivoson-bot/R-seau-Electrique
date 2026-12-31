@@ -6,12 +6,7 @@
 namespace pg
 {
     Pilotable::Pilotable(const std::string &n, Power max, Power p_init, Power r, double c, double emission)
-        : Producteur(n, max),
-          rampe(r),
-          cout(c),
-          emis(emission),
-          p_initial(p_init),
-          p_precedente(p_initial)
+        : Producteur(n, max), rampe(r), cout(c), emis(emission), p_initial(p_init), p_precedente(p_initial)
     {
         if (c < 0 || emission < 0)
         {

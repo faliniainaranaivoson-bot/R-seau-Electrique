@@ -1,21 +1,25 @@
-#include <cmath>     // std::abs
-#include <iostream>  // std::cout
-#include <memory>    // std::unique_ptr
-#include <sstream>   // std::ostringstream
-#include <stdexcept> // std::invalid_argument
+// Test des classes en cours : NonPilotable, Solaire et Eolien.
+// Les tests des classes terminées sont dans tests.cpp.
+
+#include <cmath>    // std::abs
+#include <iostream> // std::cout
+#include <memory>   // std::unique_ptr
 #include <string>
+#include <type_traits> // std::is_abstract
 #include "commun/hpp/Quantity.hpp"
-#include "noeuds/hpp/Pilotable.hpp"
-#include "noeuds/hpp/Thermique.hpp"
+#include "noeuds/hpp/Eolien.hpp"
+#include "noeuds/hpp/NonPilotable.hpp"
+#include "noeuds/hpp/Solaire.hpp"
+#include "simulation/hpp/Scenario.hpp"
 
 // Ces using évitent d'écrire pg:: devant chaque type.
-using pg::Duration;
+using pg::Eolien;
 using pg::Node;
-using pg::Pilotable;
+using pg::NonPilotable;
 using pg::Power;
 using pg::Producteur;
 using pg::Scenario;
-using pg::Thermique;
+using pg::Solaire;
 
 // =================================================================
 //  OUTILS DE TEST
@@ -43,244 +47,197 @@ bool proche(const pg::Quantity<Tag> &q, double attendu)
     return std::abs(q.getValue() - attendu) < 1e-4;
 }
 
-// Même principe que proche(), mais pour un double (coût, émissions).
-bool procheDouble(double valeur, double attendu)
-{
-    return std::abs(valeur - attendu) < 1e-4;
-}
+// =================================================================
+//  SCÉNARIO DE TEST
+// =================================================================
+// Scenario::n et Scenario::v sont déclarées mais pas encore codées. On en donne
+// ici une version simplifiée, qui renvoie la météo choisie par le test.
+// À SUPPRIMER quand elles seront codées dans Scenario.cpp, sinon l'édition de
+// liens signalera une double définition.
+float nuagesTest = 0.0f; // couverture nuageuse, entre 0 et 1
+float ventTest = 0.0f;   // vitesse du vent en m/s
+
+float Scenario::n(int) const { return nuagesTest; }
+float Scenario::v(int) const { return ventTest; }
 
 // =================================================================
-//  CLASSES DE TEST
+//  CLASSE DE TEST
 // =================================================================
-// Pilotable et Thermique sont encore abstraites, car p_disp n'est pas codée.
-// Ces deux classes filles ajoutent un p_disp simplifié pour pouvoir créer des
-// objets. Tout le reste du code testé est bien celui de Pilotable et Thermique.
-class PilotableTest : public Pilotable
+// NonPilotable est abstraite. Cette classe fille renvoie une puissance que le
+// test choisit, pour vérifier NonPilotable sans dépendre du soleil ou du vent.
+class NonPilotableTest : public NonPilotable
 {
 public:
-    PilotableTest(const std::string &n, Power max, Power initial, Power rampe, double cout, double emission)
-        : Pilotable(n, max, initial, rampe, cout, emission) {}
-    Power p_disp(int, Scenario &) override { return pmax; }
-};
+    Power dispo;
 
-// Renvoie true si le constructeur refuse ces valeurs avec une exception.
-// Quand une exception est lancée dans le try, l'objet n'est pas créé et le
-// programme passe directement au catch. Sans ce catch, il s'arrêterait net.
-bool creationRefusee(double max, double rampe, double cout, double emission, double initiale = 0.0)
-{
-    try
-    {
-        PilotableTest p("F3", Power(max), Power(initiale), Power(rampe), cout, emission);
-    }
-    catch (const std::invalid_argument &e)
-    {
-        std::cout << "exception recue : " << e.what() << '\n';
-        return true;
-    }
-    return false;
-}
-
-class ThermiqueTest : public Thermique
-{
-public:
-    ThermiqueTest(const std::string &n, Power max, Power initial, Power rampe, double cout, double emission)
-        : Thermique(n, max, initial, rampe, cout, emission) {}
-    Power p_disp(int, Scenario &) override { return pmax; }
+    NonPilotableTest(const std::string &n, Power max, Power d) : NonPilotable(n, max), dispo(d) {}
+    Power p_disp(int, const Scenario &) const override { return dispo; }
 };
 
 // =================================================================
-//  TEST DE PILOTABLE
+//  TEST DE NONPILOTABLE
 // =================================================================
-void testPilotable()
+void testNonPilotable()
 {
-    const Duration dt(1.0);
+    const Scenario sc;
 
-    // =================================================================
-    //  ÉTAPE 1 : CRÉER UN PRODUCTEUR PILOTABLE
-    // =================================================================
-    // On reprend G1 dans Réseau.txt : 60 MW maximum, une puissance initiale de 0,
-    // une rampe de 20 MW par pas, un coût de 90 et 0.4 de CO2 par MWh.
     std::cout << "\n--- Etape 1 : creation ---\n";
-    PilotableTest g("G1", Power(60.0), Power(0.0), Power(20.0), 90.0, 0.4);
-    verifier(g.getNom() == "G1", "le nom est G1");
-    verifier(proche(g.p_inj_actuelle(), 0.0), "puissance injectee nulle au depart");
-    verifier(procheDouble(g.getCout(), 90.0), "le cout est 90");
-    verifier(procheDouble(g.getEmis(), 0.4), "le facteur d'emission est 0.4");
-    verifier(g.pilotable(), "il est pilotable");
+    verifier(std::is_abstract<NonPilotable>::value, "NonPilotable est abstraite");
+    NonPilotableTest p("N1", Power(50.0), Power(30.0));
+    verifier(p.getNom() == "N1", "le nom est N1");
+    verifier(!p.pilotable(), "il n'est pas pilotable");
+    verifier(proche(p.getPdisp(), 0.0), "puissance disponible nulle au depart");
+    verifier(proche(p.p_inj_actuelle(), 0.0), "puissance injectee nulle au depart");
+    verifier(proche(p.getPecr(), 0.0), "puissance ecretee nulle au depart");
 
-    // =================================================================
-    //  ÉTAPE 2 : MONTER EN PUISSANCE
-    // =================================================================
-    // La rampe limite la variation d'un pas à l'autre. La puissance doit rester
-    // entre p_precedente - rampe et p_precedente + rampe, et entre 0 et pmax.
-    // setConsigne choisit la puissance, avancer() valide le pas en la copiant
-    // dans p_precedente.
-    std::cout << "\n--- Etape 2 : rampe montante ---\n";
+    // Par défaut, toute la puissance disponible est injectée.
+    std::cout << "\n--- Etape 2 : calculer la puissance disponible ---\n";
+    p.calculerDisponible(0, sc);
+    verifier(proche(p.getPdisp(), 30.0), "30 MW disponibles");
+    verifier(proche(p.p_inj_actuelle(), 30.0), "tout est injecte : 30 MW");
+    verifier(proche(p.getPecr(), 0.0), "rien n'est ecrete");
 
-    // On demande 60 en partant de 0 : la rampe limite à 0 + 20 = 20.
-    g.setConsigne(Power(60.0));
-    verifier(proche(g.p_inj_actuelle(), 20.0), "pas 1 : demande 60 -> 20 MW");
+    // Écrêter, c'est injecter moins que le disponible. Le reste est perdu, et on
+    // doit toujours avoir : injecté + écrêté = disponible.
+    std::cout << "\n--- Etape 3 : ecretage ---\n";
+    p.ecreter(Power(20.0));
+    verifier(proche(p.p_inj_actuelle(), 20.0), "cible 20 -> injecte 20 MW");
+    verifier(proche(p.getPecr(), 10.0), "cible 20 -> ecrete 10 MW");
+    verifier(proche(p.getPdisp(), 30.0), "le disponible ne change pas");
 
-    // Sans avancer(), on est toujours dans le même pas : rappeler setConsigne ne
-    // doit pas permettre de gagner 20 MW de plus.
-    g.setConsigne(Power(60.0));
-    verifier(proche(g.p_inj_actuelle(), 20.0), "deux consignes dans le meme pas -> toujours 20 MW");
+    // Le calcul repart du disponible (30), pas de l'injection précédente (20).
+    p.ecreter(Power(25.0));
+    verifier(proche(p.p_inj_actuelle(), 25.0), "cible 25 ensuite -> injecte 25 MW");
+    verifier(proche(p.getPecr(), 5.0), "cible 25 ensuite -> ecrete 5 MW");
 
-    g.avancer();
-    g.setConsigne(Power(60.0));
-    verifier(proche(g.p_inj_actuelle(), 40.0), "pas 2 : demande 60 -> 40 MW");
-    g.avancer();
-    g.setConsigne(Power(60.0));
-    verifier(proche(g.p_inj_actuelle(), 60.0), "pas 3 : demande 60 -> 60 MW");
+    p.ecreter(Power(0.0));
+    verifier(proche(p.p_inj_actuelle(), 0.0), "cible 0 -> rien n'est injecte");
+    verifier(proche(p.getPecr(), 30.0), "cible 0 -> tout est ecrete");
 
-    // La rampe autoriserait 60 + 20 = 80, mais pmax limite à 60.
-    g.avancer();
-    g.setConsigne(Power(100.0));
-    verifier(proche(g.p_inj_actuelle(), 60.0), "demande 100 -> limitee a pmax = 60 MW");
+    // On ne peut pas injecter plus que le disponible, même sous pmax (50).
+    p.ecreter(Power(40.0));
+    verifier(proche(p.p_inj_actuelle(), 30.0), "cible 40 -> limitee au disponible = 30 MW");
+    verifier(proche(p.getPecr(), 0.0), "cible 40 -> rien n'est ecrete");
 
-    // =================================================================
-    //  ÉTAPE 3 : BAISSER EN PUISSANCE
-    // =================================================================
-    // La rampe s'applique aussi à la baisse : une centrale ne s'arrête pas d'un
-    // coup. On part de 60 MW.
-    std::cout << "\n--- Etape 3 : rampe descendante ---\n";
-    g.avancer();
-    g.setConsigne(Power(0.0));
-    verifier(proche(g.p_inj_actuelle(), 40.0), "demande 0 depuis 60 -> 40 MW");
+    // L'écrêtage d'un pas ne doit pas rester au pas suivant.
+    std::cout << "\n--- Etape 4 : pas suivant ---\n";
+    p.ecreter(Power(10.0));
+    p.dispo = Power(45.0);
+    p.calculerDisponible(1, sc);
+    verifier(proche(p.getPdisp(), 45.0), "nouveau disponible : 45 MW");
+    verifier(proche(p.p_inj_actuelle(), 45.0), "tout est de nouveau injecte");
+    verifier(proche(p.getPecr(), 0.0), "l'ecretage est remis a 0");
 
-    // Une baisse de 5 MW respecte la rampe : la consigne est prise telle quelle.
-    g.avancer();
-    g.setConsigne(Power(35.0));
-    verifier(proche(g.p_inj_actuelle(), 35.0), "demande 35 depuis 40 -> 35 MW");
-
-    // 35 - 20 = 15, puis 15 - 20 = -5 : la puissance doit s'arrêter à 0.
-    g.avancer();
-    g.setConsigne(Power(0.0));
-    verifier(proche(g.p_inj_actuelle(), 15.0), "demande 0 depuis 35 -> 15 MW");
-    g.avancer();
-    g.setConsigne(Power(0.0));
-    std::cout << '\n';
-    verifier(proche(g.p_inj_actuelle(), 0.0), "demande 0 depuis 15 -> 0 MW, pas moins");
-
-    // =================================================================
-    //  ÉTAPE 4 : COÛT ET ÉMISSIONS
-    // =================================================================
-    // Le coût et le CO2 dépendent de l'énergie produite : puissance * durée.
-    std::cout << "\n--- Etape 4 : cout et emissions ---\n";
-    PilotableTest c("G2", Power(60.0), Power(0.0), Power(20.0), 90.0, 0.4);
-    verifier(procheDouble(c.coutInstant(dt), 0.0), "a l'arret : cout nul");
-    c.setConsigne(Power(20.0));
-    std::cout << '\n';
-    // 20 MW pendant 1 h = 20 MWh : 90 * 20 = 1800 et 0.4 * 20 = 8
-    verifier(procheDouble(c.coutInstant(dt), 1800.0), "20 MW pendant 1 h : cout = 1800");
-    verifier(procheDouble(c.emissionInstant(dt), 8.0), "20 MW pendant 1 h : emissions = 8");
-    // En une demi-heure, on produit deux fois moins : le coût est divisé par 2.
-    verifier(procheDouble(c.coutInstant(Duration(0.5)), 900.0), "20 MW pendant 0.5 h : cout = 900");
-
-    // =================================================================
-    //  ÉTAPE 5 : REVENIR AU DÉBUT
-    // =================================================================
-    // reset() doit remettre p_precedente à la puissance initiale, ici 30.
-    // Le pas suivant peut donc monter jusqu'à 30 + 20 = 50.
+    // On écrête d'abord, pour que les trois puissances soient non nulles.
     std::cout << "\n--- Etape 5 : reset ---\n";
-    PilotableTest r("G3", Power(60.0), Power(30.0), Power(20.0), 90.0, 0.4);
-    r.setConsigne(Power(10.0));
-    r.avancer();
-    r.reset();
-    verifier(proche(r.p_inj_actuelle(), 0.0), "apres reset : plus d'injection");
-    r.setConsigne(Power(60.0));
-    verifier(proche(r.p_inj_actuelle(), 50.0), "apres reset : on repart de 30 -> 50 MW");
-
-    // =================================================================
-    //  ÉTAPE 6 : DONNÉES INVALIDES DANS LE CONSTRUCTEUR
-    // =================================================================
-    // Ces tests décrivent le comportement voulu. Un [ECHEC] signale une faille à
-    // corriger dans Pilotable, pas une erreur du test.
-    std::cout << "\n--- Etape 6 : constructeur ---\n";
-
-    // pmax et la rampe sont des Power : c'est Quantity qui lance l'exception.
-    verifier(creationRefusee(-60.0, 20.0, 90.0, 0.4), "pmax negative refusee");
-    verifier(creationRefusee(60.0, -20.0, 90.0, 0.4), "rampe negative refusee");
-
-    // Le coût et l'émission sont des double : Quantity ne les protège pas, c'est
-    // donc le constructeur qui lance une exception. On teste chaque valeur à part
-    // pour vérifier que les deux sont bien contrôlées.
-    verifier(creationRefusee(60.0, 20.0, -90.0, 0.4), "cout negatif refuse");
-    verifier(creationRefusee(60.0, 20.0, 90.0, -0.4), "emission negative refusee");
-    // Zéro est une valeur valide : la création doit fonctionner.
-    verifier(!creationRefusee(60.0, 20.0, 0.0, 0.0), "cout et emission nuls acceptes");
-
-    // Une puissance initiale de 100 est impossible avec pmax = 60 : exception.
-    // Une puissance initiale égale à pmax est valide.
-    verifier(creationRefusee(60.0, 20.0, 90.0, 0.4, 100.0), "puissance initiale > pmax refusee");
-    verifier(!creationRefusee(60.0, 20.0, 90.0, 0.4, 60.0), "puissance initiale = pmax acceptee");
-
-    // La puissance initiale doit compter dès la création, sans appeler reset() :
-    // en partant de 30, on doit pouvoir monter à 50.
-    PilotableTest initial("F5", Power(60.0), Power(30.0), Power(20.0), 90.0, 0.4);
-    initial.setConsigne(Power(60.0));
-    std::cout << "injection obtenue : " << initial.p_inj_actuelle() << " MW\n";
-    verifier(proche(initial.p_inj_actuelle(), 50.0), "puissance initiale prise en compte sans reset");
-
-    // =================================================================
-    //  ÉTAPE 7 : PAS DE FAUX MESSAGE D'ERREUR
-    // =================================================================
-    // Démarrer une centrale est normal et ne doit afficher aucune erreur.
-    // On redirige std::cerr vers un texte pour voir ce qui y est écrit, puis on
-    // le remet en place.
-    std::cout << "\n--- Etape 7 : messages d'erreur ---\n";
-    PilotableTest demarrage("F6", Power(60.0), Power(0.0), Power(20.0), 90.0, 0.4);
-    std::ostringstream messages;
-    std::streambuf *ancien = std::cerr.rdbuf(messages.rdbuf());
-    demarrage.setConsigne(Power(10.0));
-    std::cerr.rdbuf(ancien);
-    verifier(messages.str().empty(), "demarrage normal : aucun message d'erreur");
+    p.ecreter(Power(10.0));
+    p.reset();
+    verifier(proche(p.getPdisp(), 0.0), "disponible remis a 0");
+    verifier(proche(p.p_inj_actuelle(), 0.0), "injection remise a 0");
+    verifier(proche(p.getPecr(), 0.0), "ecretage remis a 0");
 }
 
 // =================================================================
-//  TEST DE THERMIQUE
+//  TEST DE SOLAIRE
 // =================================================================
-// Thermique n'ajoute que son constructeur : la rampe et les coûts viennent de
-// Pilotable et sont déjà testés. On vérifie surtout que chaque paramètre est
-// transmis au bon endroit.
-void testThermique()
+// Formule : pmax * max(0, sin(pi * (h - 6) / 12)) * (1 - nuages)
+void testSolaire()
 {
-    // C1, la centrale à charbon de Réseau.txt. Toutes ses valeurs sont
-    // différentes : deux paramètres inversés feraient échouer un test.
-    std::cout << "\n--- Etape 1 : transmission des parametres ---\n";
-    ThermiqueTest c("C1", Power(30.0), Power(10.0), Power(5.0), 40.0, 0.95);
-    verifier(c.getNom() == "C1", "le nom est C1");
-    verifier(procheDouble(c.getCout(), 40.0), "le cout est 40");
-    verifier(procheDouble(c.getEmis(), 0.95), "le facteur d'emission est 0.95");
-    verifier(c.pilotable(), "elle est pilotable");
+    const Scenario sc;
+    // S1 dans Réseau.txt : 50 MW maximum.
+    Solaire s("S1", Power(50.0));
 
-    // On part de 10 avec une rampe de 5 : 15, puis 20, 25, 30, et pmax bloque.
-    c.reset();
-    c.setConsigne(Power(100.0));
-    verifier(proche(c.p_inj_actuelle(), 15.0), "initiale 10 + rampe 5 -> 15 MW");
-    for (int pas = 0; pas < 5; ++pas)
-    {
-        c.avancer();
-        c.setConsigne(Power(100.0));
-    }
-    verifier(proche(c.p_inj_actuelle(), 30.0), "apres 5 autres pas -> limitee a pmax = 30 MW");
+    std::cout << "\n--- Etape 1 : journee sans nuages ---\n";
+    nuagesTest = 0.0f;
+    verifier(s.getNom() == "S1", "le nom est S1");
+    verifier(!s.pilotable(), "il n'est pas pilotable");
+    // La nuit, le sinus est négatif : sans le max, Power lancerait une exception.
+    verifier(proche(s.p_disp(0, sc), 0.0), "0 h : nuit, 0 MW");
+    verifier(proche(s.p_disp(6, sc), 0.0), "6 h : lever du soleil, 0 MW");
+    // sin(pi / 6) = 0.5
+    verifier(proche(s.p_disp(8, sc), 25.0), "8 h : la moitie, 25 MW");
+    verifier(proche(s.p_disp(12, sc), 50.0), "12 h : pmax, 50 MW");
+    verifier(proche(s.p_disp(16, sc), 25.0), "16 h : la moitie, 25 MW");
+    verifier(proche(s.p_disp(18, sc), 0.0), "18 h : coucher du soleil, 0 MW");
+    verifier(proche(s.p_disp(23, sc), 0.0), "23 h : nuit, 0 MW");
 
-    // Le réseau verra la centrale comme un Producteur ou un Node.
-    // unique_ptr la détruit à la fin de la fonction grâce à ~Node() virtual.
-    std::cout << "\n--- Etape 2 : polymorphisme ---\n";
-    Producteur &p = c;
-    verifier(p.pilotable(), "pilotable vue comme un Producteur");
-    std::unique_ptr<Node> noeud = std::make_unique<ThermiqueTest>("C2", Power(30.0), Power(0.0), Power(5.0), 40.0, 0.95);
-    verifier(noeud->getNom() == "C2", "acces au nom via un Node");
+    // t compte les heures depuis le début : 36 est midi, le deuxième jour.
+    std::cout << "\n--- Etape 2 : plusieurs jours ---\n";
+    verifier(proche(s.p_disp(36, sc), 50.0), "t = 36 : midi le lendemain, 50 MW");
+    verifier(proche(s.p_disp(48, sc), 0.0), "t = 48 : minuit, 0 MW");
+
+    std::cout << "\n--- Etape 3 : nuages ---\n";
+    nuagesTest = 0.25f;
+    verifier(proche(s.p_disp(12, sc), 37.5), "midi, 25 % de nuages : 37.5 MW");
+    nuagesTest = 1.0f;
+    verifier(proche(s.p_disp(12, sc), 0.0), "midi, ciel couvert : 0 MW");
+
+    std::cout << "\n--- Etape 4 : avec le code de NonPilotable ---\n";
+    nuagesTest = 0.0f;
+    s.calculerDisponible(12, sc);
+    s.ecreter(Power(35.0));
+    verifier(proche(s.p_inj_actuelle(), 35.0), "ecrete a 35 : injecte 35 MW");
+    verifier(proche(s.getPecr(), 15.0), "ecrete a 35 : perd 15 MW");
+}
+
+// =================================================================
+//  TEST D'EOLIEN
+// =================================================================
+// Sous 3 m/s : rien. De 3 à 12 : pmax * ((v - 3) / 9)^3. De 12 à 25 : pmax.
+// Au-dessus de 25 : l'éolienne s'arrête par sécurité.
+void testEolien()
+{
+    const Scenario sc;
+    // W1 dans Réseau.txt : 40 MW maximum.
+    Eolien w("W1", Power(40.0));
+
+    std::cout << "\n--- Etape 1 : vent trop faible ---\n";
+    verifier(w.getNom() == "W1", "le nom est W1");
+    verifier(!w.pilotable(), "il n'est pas pilotable");
+    ventTest = 0.0f;
+    verifier(proche(w.p_disp(0, sc), 0.0), "0 m/s : 0 MW");
+    // Sans le premier if, le cube serait négatif et Power lancerait une exception.
+    ventTest = 2.5f;
+    verifier(proche(w.p_disp(0, sc), 0.0), "2.5 m/s : 0 MW");
+    ventTest = 3.0f;
+    verifier(proche(w.p_disp(0, sc), 0.0), "3 m/s : demarrage, 0 MW");
+
+    // À mi-chemin entre 3 et 12, on a 0.5^3 = 0.125, et non la moitié de pmax.
+    std::cout << "\n--- Etape 2 : montee en puissance ---\n";
+    ventTest = 7.5f;
+    verifier(proche(w.p_disp(0, sc), 5.0), "7.5 m/s : 40 * 0.125 = 5 MW");
+
+    std::cout << "\n--- Etape 3 : pleine puissance ---\n";
+    ventTest = 12.0f;
+    verifier(proche(w.p_disp(0, sc), 40.0), "12 m/s : pmax, 40 MW");
+    ventTest = 18.0f;
+    verifier(proche(w.p_disp(0, sc), 40.0), "18 m/s : pmax, 40 MW");
+    ventTest = 25.0f;
+    verifier(proche(w.p_disp(0, sc), 40.0), "25 m/s : encore pmax, 40 MW");
+
+    std::cout << "\n--- Etape 4 : arret de securite ---\n";
+    ventTest = 25.5f;
+    verifier(proche(w.p_disp(0, sc), 0.0), "25.5 m/s : 0 MW");
+
+    // Le réseau verra l'éolienne comme un Producteur ou un Node.
+    std::cout << "\n--- Etape 5 : polymorphisme ---\n";
+    ventTest = 7.5f;
+    const Producteur &p = w;
+    verifier(proche(p.p_disp(0, sc), 5.0), "p_disp appelee via un Producteur");
+    std::unique_ptr<Node> noeud = std::make_unique<Eolien>("W2", Power(40.0));
+    verifier(noeud->getNom() == "W2", "acces au nom via un Node");
 }
 
 int main()
 {
-    std::cout << "\n===== PILOTABLE =====\n";
-    testPilotable();
+    std::cout << "\n===== NONPILOTABLE =====\n";
+    testNonPilotable();
 
-    std::cout << "\n===== THERMIQUE =====\n";
-    testThermique();
+    std::cout << "\n===== SOLAIRE =====\n";
+    testSolaire();
+
+    std::cout << "\n===== EOLIEN =====\n";
+    testEolien();
 
     std::cout << '\n'
               << echecs << " echec(s)\n";

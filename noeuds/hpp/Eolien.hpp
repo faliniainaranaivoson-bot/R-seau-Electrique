@@ -8,12 +8,12 @@ namespace pg
     class Eolien : public NonPilotable
     {
     private:
-        // TODO: à préciser - visibilité absente de l'UML
-        float vin;
-        float vr;
-        float vout;
+        const double vin = 3.0;
+        const double vr = 12.0;
+        const double vout = 25.0;
 
     public:
-        Power p_disp(int t, Scenario& sc) override;
+        Eolien(const std::string &n, Power max);
+        Power p_disp(int t, const Scenario &sc) const override;
     };
 }

@@ -76,8 +76,8 @@ namespace pg
         if (index < 0 || index >= capacity)
         {
             std::cerr << "index hors limite, valeur par défaut : ";
-            static T default = T();
-            return default;
+            static T valeurDefaut = T();
+            return valeurDefaut;
         }
         return data[index];
     }
@@ -88,8 +88,8 @@ namespace pg
         if (index < 0 || index >= capacity)
         {
             std::cerr << "index hors limite, valeur par défaut : ";
-            static T default = T();
-            return default;
+            static T valeurDefaut = T();
+            return valeurDefaut;
         }
         return data[index];
     }

@@ -8,6 +8,7 @@ namespace pg
     class Solaire : public NonPilotable
     {
     public:
-        Power p_disp(int t, Scenario& sc) override;
+        Solaire(const std::string &n, Power max);
+        Power p_disp(int t, const Scenario &sc) const override;
     };
 }
