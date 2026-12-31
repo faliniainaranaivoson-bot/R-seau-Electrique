@@ -1,8 +1,11 @@
 #pragma once
 
 #include <string>
+#include <memory>
 
 #include "commun/hpp/DynamicArray.hpp"
+#include "Line.hpp"
+#include "noeuds/hpp/Node.hpp"
 
 namespace pg
 {
@@ -14,14 +17,21 @@ namespace pg
     private:
         DynamicArray<Node*> noeuds;
         DynamicArray<Line*> lignes;
-        Node* racine;
+        Node* racine = nullptr;
+
+        double parcourir(Node *noeud, const Line *venue, DynamicArray<Node *> &vus);
 
     public:
-        // TODO: à préciser - types de retour de addNode, addLine et calculerFlux
-        void addNode(Node* noeud);
-        void addLine(Line* ligne);
-        Node* trouver(std::string nom);
-        DynamicArray<Node*> sousArbre(Line* ligne);
-        void calculerFlux(int t);
+        void addNode(std::unique_ptr<Node> noeud);
+        void addLine(const std::string &nom, const std::string &n1,
+                     const std::string &n2, Power capacite);
+        Node* trouver(const std::string &nom) const;
+        Node* getRacine()const;
+
+        int nbNoeuds() const;
+        int nbLignes() const;
+        Node &noeud(int i);
+        Line &ligne(int i);
+        void calculerFlux();
     };
 }
