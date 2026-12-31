@@ -5,6 +5,7 @@
 #include "interface/hpp/Vue.hpp"
 #include "noeuds/hpp/Batterie.hpp"
 #include "noeuds/hpp/Jonction.hpp"
+#include <string>
 
 struct Faux : pg::Node {
     double p;
@@ -42,10 +43,36 @@ int main() {
     sf::RenderWindow fenetre(sf::VideoMode({1000u, 700u}), "Reseau electrique");
     fenetre.setFramerateLimit(60);
 
+    int t = 0; 
+    bool pause = false;
+    float delai = 0.5f; 
+    sf::Clock horloge;
+
     while (fenetre.isOpen()) {
-        while (const std::optional event = fenetre.pollEvent())
+        while (const std::optional event = fenetre.pollEvent()) {
             if (event->is<sf::Event::Closed>())
                 fenetre.close();
+
+            if (const auto *touche = event->getIf<sf::Event::KeyPressed>()) {
+                if (touche->code == sf::Keyboard::Key::Space)
+                    pause = !pause;
+                if (touche->code == sf::Keyboard::Key::Up && delai > 0.05f)
+                    delai /= 2.f; // plus vite
+                if (touche->code == sf::Keyboard::Key::Down && delai < 4.f)
+                    delai *= 2.f; // moins vite
+                if (touche->code == sf::Keyboard::Key::R)
+                    t = 0; // relancer
+            }
+             if (const auto *souris = event->getIf<sf::Event::MouseButtonPressed>())
+                    vue.selectionner(fenetre.mapPixelToCoords(souris->position));
+        }
+
+        if (!pause && t < 167 && horloge.getElapsedTime().asSeconds() >= delai) {
+            ++t;
+            horloge.restart();
+        }
+        fenetre.setTitle("Jour " + std::to_string(t / 24 + 1) + ", " +
+                         std::to_string(t % 24) + " h" + (pause ? " (pause)" : ""));
 
         fenetre.clear(sf::Color::Black);
         vue.dessiner(fenetre);

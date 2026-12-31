@@ -19,7 +19,6 @@ namespace pg
             positions.push_back(sf::Vector2f(0.f, 0.f));
         placer(indice(grid.getRacine()), nullptr, 0);
 
-
         for (auto &p : positions)
             p.x = 80.f + p.x * (840.f / std::max(1, feuilles - 1));
     }
@@ -31,7 +30,6 @@ namespace pg
                 return i;
         throw std::runtime_error("Noeud inconnu");
     }
-
 
     float Vue::placer(int i, const Line *venue, int profondeur)
     {
@@ -77,7 +75,6 @@ namespace pg
         else if (ligne.tauCharge() >= 0.8)
             couleur = sf::Color(255, 165, 0);
 
-
         sf::RectangleShape trait({std::sqrt(dx * dx + dy * dy), epaisseur});
         trait.setOrigin({0.f, epaisseur / 2.f});
         trait.setPosition(a);
@@ -110,7 +107,8 @@ namespace pg
 
         ecrire(fenetre, n.getNom(), {p.x - 14.f, p.y + 22.f});
 
-        if (batterie != nullptr){
+        if (batterie != nullptr)
+        {
             std::ostringstream s;
             s << batterie->Etat().getValue() << " MWh";
             ecrire(fenetre, s.str(), {p.x - 24.f, p.y + 40.f});
@@ -119,13 +117,36 @@ namespace pg
 
     void Vue::dessiner(sf::RenderWindow &fenetre)
     {
-        for (int k = 0; k < grid.nbLignes(); ++k){
+        for (int k = 0; k < grid.nbLignes(); ++k)
             dessinerLigne(fenetre, grid.ligne(k));
-        }
-
-        for (int i = 0; i < grid.nbNoeuds(); ++i){
+        for (int i = 0; i < grid.nbNoeuds(); ++i)
             dessinerNoeud(fenetre, i);
-        }
+        dessinerDetails(fenetre); 
+    }
 
+    void Vue::selectionner(sf::Vector2f clic)
+    {
+        choisi = -1;
+        for (int i = 0; i < grid.nbNoeuds(); ++i)
+        {
+            float dx = clic.x - positions[i].x;
+            float dy = clic.y - positions[i].y;
+            if (dx * dx + dy * dy <= 18.f * 18.f) // le clic est dans le cercle
+                choisi = i;
+        }
+    }
+
+    void Vue::dessinerDetails(sf::RenderWindow &fenetre)
+    {
+        if (choisi < 0)
+            return;
+        Node &n = grid.noeud(choisi);
+
+        std::ostringstream s;
+        s << "Noeud : " << n.getNom() << "\n"
+          << "Puissance : " << n.injectionNette() << " MW";
+        if (Batterie *b = dynamic_cast<Batterie *>(&n))
+            s << "\nStock : " << b->Etat().getValue() << " MWh";
+        ecrire(fenetre, s.str(), {10.f, 10.f});
     }
 }
