@@ -1,25 +1,25 @@
-// Test des classes en cours : NonPilotable, Solaire et Eolien.
+// Test des classes en cours : Consommateur, QuartierResidentiel, Usine et Hopital.
 // Les tests des classes terminées sont dans tests.cpp.
 
-#include <cmath>    // std::abs
-#include <iostream> // std::cout
-#include <memory>   // std::unique_ptr
+#include <cmath>     // std::abs
+#include <iostream>  // std::cout
+#include <memory>    // std::unique_ptr
+#include <stdexcept> // std::invalid_argument
 #include <string>
 #include <type_traits> // std::is_abstract
 #include "commun/hpp/Quantity.hpp"
-#include "noeuds/hpp/Eolien.hpp"
-#include "noeuds/hpp/NonPilotable.hpp"
-#include "noeuds/hpp/Solaire.hpp"
-#include "simulation/hpp/Scenario.hpp"
+#include "noeuds/hpp/Consommateur.hpp"
+#include "noeuds/hpp/Hopital.hpp"
+#include "noeuds/hpp/QuartierResidentiel.hpp"
+#include "noeuds/hpp/Usine.hpp"
 
 // Ces using évitent d'écrire pg:: devant chaque type.
-using pg::Eolien;
+using pg::Consommateur;
+using pg::Hopital;
 using pg::Node;
-using pg::NonPilotable;
 using pg::Power;
-using pg::Producteur;
-using pg::Scenario;
-using pg::Solaire;
+using pg::QuartierResidentiel;
+using pg::Usine;
 
 // =================================================================
 //  OUTILS DE TEST
@@ -48,196 +48,291 @@ bool proche(const pg::Quantity<Tag> &q, double attendu)
 }
 
 // =================================================================
-//  SCÉNARIO DE TEST
-// =================================================================
-// Scenario::n et Scenario::v sont déclarées mais pas encore codées. On en donne
-// ici une version simplifiée, qui renvoie la météo choisie par le test.
-// À SUPPRIMER quand elles seront codées dans Scenario.cpp, sinon l'édition de
-// liens signalera une double définition.
-float nuagesTest = 0.0f; // couverture nuageuse, entre 0 et 1
-float ventTest = 0.0f;   // vitesse du vent en m/s
-
-float Scenario::n(int) const { return nuagesTest; }
-float Scenario::v(int) const { return ventTest; }
-
-// =================================================================
 //  CLASSE DE TEST
 // =================================================================
-// NonPilotable est abstraite. Cette classe fille renvoie une puissance que le
-// test choisit, pour vérifier NonPilotable sans dépendre du soleil ou du vent.
-class NonPilotableTest : public NonPilotable
+// Consommateur est abstraite. Cette classe fille renvoie une demande que le test
+// choisit, pour vérifier Consommateur sans dépendre d'un profil horaire.
+class ConsommateurTest : public Consommateur
 {
 public:
-    Power dispo;
+    Power valeur;
 
-    NonPilotableTest(const std::string &n, Power max, Power d) : NonPilotable(n, max), dispo(d) {}
-    Power p_disp(int, const Scenario &) const override { return dispo; }
+    ConsommateurTest(const std::string &n, Power b, int priorite) : Consommateur(n, b, priorite), valeur(b) {}
+    Power demande(int) const override { return valeur; }
 };
 
-// =================================================================
-//  TEST DE NONPILOTABLE
-// =================================================================
-void testNonPilotable()
+// Renvoie true si le constructeur refuse ces valeurs avec une exception.
+bool creationRefusee(double base, int priorite)
 {
-    const Scenario sc;
+    try
+    {
+        ConsommateurTest c("F1", Power(base), priorite);
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
+}
 
+// =================================================================
+//  TEST DE CONSOMMATEUR
+// =================================================================
+void testConsommateur()
+{
     std::cout << "\n--- Etape 1 : creation ---\n";
-    verifier(std::is_abstract<NonPilotable>::value, "NonPilotable est abstraite");
-    NonPilotableTest p("N1", Power(50.0), Power(30.0));
-    verifier(p.getNom() == "N1", "le nom est N1");
-    verifier(!p.pilotable(), "il n'est pas pilotable");
-    verifier(proche(p.getPdisp(), 0.0), "puissance disponible nulle au depart");
-    verifier(proche(p.p_inj_actuelle(), 0.0), "puissance injectee nulle au depart");
-    verifier(proche(p.getPecr(), 0.0), "puissance ecretee nulle au depart");
+    verifier(std::is_abstract<Consommateur>::value, "Consommateur est abstraite");
+    ConsommateurTest c("X1", Power(40.0), 2);
+    verifier(c.getNom() == "X1", "le nom est X1");
+    verifier(c.getPriorite() == 2, "la priorite est 2");
+    verifier(proche(c.getDemande(), 0.0), "demande nulle au depart");
+    verifier(proche(c.getDelestage(), 0.0), "delestage nul au depart");
+    verifier(proche(c.demandeServie(), 0.0), "puissance servie nulle au depart");
 
-    // Par défaut, toute la puissance disponible est injectée.
-    std::cout << "\n--- Etape 2 : calculer la puissance disponible ---\n";
-    p.calculerDisponible(0, sc);
-    verifier(proche(p.getPdisp(), 30.0), "30 MW disponibles");
-    verifier(proche(p.p_inj_actuelle(), 30.0), "tout est injecte : 30 MW");
-    verifier(proche(p.getPecr(), 0.0), "rien n'est ecrete");
+    // Sans délestage, toute la demande est servie.
+    std::cout << "\n--- Etape 2 : calculer la demande ---\n";
+    c.calculerDemande(0);
+    verifier(proche(c.getDemande(), 40.0), "demande de 40 MW");
+    verifier(proche(c.demandeServie(), 40.0), "tout est servi : 40 MW");
 
-    // Écrêter, c'est injecter moins que le disponible. Le reste est perdu, et on
-    // doit toujours avoir : injecté + écrêté = disponible.
-    std::cout << "\n--- Etape 3 : ecretage ---\n";
-    p.ecreter(Power(20.0));
-    verifier(proche(p.p_inj_actuelle(), 20.0), "cible 20 -> injecte 20 MW");
-    verifier(proche(p.getPecr(), 10.0), "cible 20 -> ecrete 10 MW");
-    verifier(proche(p.getPdisp(), 30.0), "le disponible ne change pas");
+    // On doit toujours avoir : servi + délesté = demande.
+    std::cout << "\n--- Etape 3 : delestage ---\n";
+    c.setDelestage(Power(15.0));
+    verifier(proche(c.getDelestage(), 15.0), "delestage de 15 MW");
+    verifier(proche(c.demandeServie(), 25.0), "il reste 25 MW servis");
+    verifier(proche(c.getDemande(), 40.0), "la demande ne change pas");
 
-    // Le calcul repart du disponible (30), pas de l'injection précédente (20).
-    p.ecreter(Power(25.0));
-    verifier(proche(p.p_inj_actuelle(), 25.0), "cible 25 ensuite -> injecte 25 MW");
-    verifier(proche(p.getPecr(), 5.0), "cible 25 ensuite -> ecrete 5 MW");
+    // La nouvelle valeur remplace l'ancienne : 10, et non 15 + 10 = 25.
+    c.setDelestage(Power(10.0));
+    verifier(proche(c.getDelestage(), 10.0), "delestage de 10 ensuite -> 10 MW, pas 25");
+    c.setDelestage(Power(40.0));
+    verifier(proche(c.demandeServie(), 0.0), "delestage = demande -> plus rien n'est servi");
 
-    p.ecreter(Power(0.0));
-    verifier(proche(p.p_inj_actuelle(), 0.0), "cible 0 -> rien n'est injecte");
-    verifier(proche(p.getPecr(), 30.0), "cible 0 -> tout est ecrete");
+    // On repasse par 0, sinon le délestage vaudrait déjà 40.
+    c.setDelestage(Power(0.0));
+    verifier(proche(c.demandeServie(), 40.0), "delestage annule -> 40 MW servis");
+    c.setDelestage(Power(100.0));
+    verifier(proche(c.getDelestage(), 40.0), "delestage de 100 -> limite a la demande = 40 MW");
 
-    // On ne peut pas injecter plus que le disponible, même sous pmax (50).
-    p.ecreter(Power(40.0));
-    verifier(proche(p.p_inj_actuelle(), 30.0), "cible 40 -> limitee au disponible = 30 MW");
-    verifier(proche(p.getPecr(), 0.0), "cible 40 -> rien n'est ecrete");
-
-    // L'écrêtage d'un pas ne doit pas rester au pas suivant.
+    // Le délestage d'un pas ne doit pas rester au pas suivant.
     std::cout << "\n--- Etape 4 : pas suivant ---\n";
-    p.ecreter(Power(10.0));
-    p.dispo = Power(45.0);
-    p.calculerDisponible(1, sc);
-    verifier(proche(p.getPdisp(), 45.0), "nouveau disponible : 45 MW");
-    verifier(proche(p.p_inj_actuelle(), 45.0), "tout est de nouveau injecte");
-    verifier(proche(p.getPecr(), 0.0), "l'ecretage est remis a 0");
+    c.valeur = Power(30.0);
+    c.calculerDemande(1);
+    verifier(proche(c.getDemande(), 30.0), "nouvelle demande : 30 MW");
+    verifier(proche(c.getDelestage(), 0.0), "le delestage est remis a 0");
 
-    // On écrête d'abord, pour que les trois puissances soient non nulles.
     std::cout << "\n--- Etape 5 : reset ---\n";
-    p.ecreter(Power(10.0));
-    p.reset();
-    verifier(proche(p.getPdisp(), 0.0), "disponible remis a 0");
-    verifier(proche(p.p_inj_actuelle(), 0.0), "injection remise a 0");
-    verifier(proche(p.getPecr(), 0.0), "ecretage remis a 0");
+    c.setDelestage(Power(10.0));
+    c.reset();
+    verifier(proche(c.getDemande(), 0.0), "demande remise a 0");
+    verifier(proche(c.getDelestage(), 0.0), "delestage remis a 0");
+
+    std::cout << "\n--- Etape 6 : constructeur ---\n";
+    verifier(creationRefusee(-40.0, 2), "base negative refusee");
+    verifier(creationRefusee(40.0, 0), "priorite 0 refusee");
+    verifier(creationRefusee(40.0, -1), "priorite negative refusee");
+    verifier(!creationRefusee(40.0, 1), "priorite 1 acceptee");
+    verifier(!creationRefusee(0.0, 1), "base nulle acceptee");
+
+    std::cout << "\n--- Etape 7 : cas limites du delestage ---\n";
+    // Tant que la demande n'est pas calculée, il n'y a rien à délester.
+    ConsommateurTest n("X2", Power(40.0), 1);
+    n.setDelestage(Power(10.0));
+    verifier(proche(n.getDelestage(), 0.0), "delestage avant calculerDemande -> 0 MW");
+
+    // La limite est la demande du pas (12), pas la puissance de base (40).
+    n.valeur = Power(12.0);
+    n.calculerDemande(0);
+    n.setDelestage(Power(20.0));
+    verifier(proche(n.getDelestage(), 12.0), "demande 12, delestage 20 -> limite a 12 MW");
+    verifier(proche(n.demandeServie(), 0.0), "demande 12, delestage 20 -> 0 MW servi");
+
+    // Après un reset, le consommateur doit pouvoir resservir normalement.
+    n.reset();
+    n.calculerDemande(0);
+    verifier(proche(n.demandeServie(), 12.0), "apres reset puis calcul : 12 MW servis");
+
+    // Délester un consommateur ne doit rien changer pour un autre.
+    ConsommateurTest autre("X3", Power(25.0), 3);
+    autre.calculerDemande(0);
+    n.setDelestage(Power(5.0));
+    verifier(proche(autre.demandeServie(), 25.0), "delester X2 ne change pas X3");
 }
 
 // =================================================================
-//  TEST DE SOLAIRE
+//  TEST DE QUARTIERRESIDENTIEL
 // =================================================================
-// Formule : pmax * max(0, sin(pi * (h - 6) / 12)) * (1 - nuages)
-void testSolaire()
+// Formule : base * (0.7 + 0.3 * cos(2 * pi * (h - 19) / 24))
+void testQuartierResidentiel()
 {
-    const Scenario sc;
-    // S1 dans Réseau.txt : 50 MW maximum.
-    Solaire s("S1", Power(50.0));
+    // H1 dans Réseau.txt : base de 40 MW, priorité 2.
+    const QuartierResidentiel q("H1", Power(40.0), 2);
+    verifier(q.getNom() == "H1", "le nom est H1");
+    verifier(q.getPriorite() == 2, "la priorite est 2");
+    verifier(proche(q.demande(19), 40.0), "19 h : maximum, 40 MW");
+    verifier(proche(q.demande(7), 16.0), "7 h : minimum, 40 * 0.4 = 16 MW");
+    // Le cosinus vaut 0 à 1 h et à 13 h, puis 0.5 à 15 h et à 23 h.
+    verifier(proche(q.demande(1), 28.0), "1 h : 40 * 0.7 = 28 MW");
+    verifier(proche(q.demande(13), 28.0), "13 h : 40 * 0.7 = 28 MW");
+    verifier(proche(q.demande(15), 34.0), "15 h : 40 * 0.85 = 34 MW");
+    verifier(proche(q.demande(23), 34.0), "23 h : 40 * 0.85 = 34 MW");
+    verifier(proche(q.demande(43), 40.0), "t = 43 : 19 h le lendemain, 40 MW");
+    // Le cosinus vaut -0.5 à 3 h et à 11 h.
+    verifier(proche(q.demande(3), 22.0), "3 h : 40 * 0.55 = 22 MW");
+    verifier(proche(q.demande(11), 22.0), "11 h : 40 * 0.55 = 22 MW");
+    // Passage de minuit : 23 h et 0 h se suivent, sans saut dans la courbe.
+    verifier(proche(q.demande(24), 31.105829), "t = 24 : minuit, 31.11 MW");
+    // Le profil est le même tous les jours, week-end compris.
+    verifier(proche(q.demande(5 * 24 + 19), 40.0), "samedi 19 h : 40 MW, comme en semaine");
 
-    std::cout << "\n--- Etape 1 : journee sans nuages ---\n";
-    nuagesTest = 0.0f;
-    verifier(s.getNom() == "S1", "le nom est S1");
-    verifier(!s.pilotable(), "il n'est pas pilotable");
-    // La nuit, le sinus est négatif : sans le max, Power lancerait une exception.
-    verifier(proche(s.p_disp(0, sc), 0.0), "0 h : nuit, 0 MW");
-    verifier(proche(s.p_disp(6, sc), 0.0), "6 h : lever du soleil, 0 MW");
-    // sin(pi / 6) = 0.5
-    verifier(proche(s.p_disp(8, sc), 25.0), "8 h : la moitie, 25 MW");
-    verifier(proche(s.p_disp(12, sc), 50.0), "12 h : pmax, 50 MW");
-    verifier(proche(s.p_disp(16, sc), 25.0), "16 h : la moitie, 25 MW");
-    verifier(proche(s.p_disp(18, sc), 0.0), "18 h : coucher du soleil, 0 MW");
-    verifier(proche(s.p_disp(23, sc), 0.0), "23 h : nuit, 0 MW");
-
-    // t compte les heures depuis le début : 36 est midi, le deuxième jour.
-    std::cout << "\n--- Etape 2 : plusieurs jours ---\n";
-    verifier(proche(s.p_disp(36, sc), 50.0), "t = 36 : midi le lendemain, 50 MW");
-    verifier(proche(s.p_disp(48, sc), 0.0), "t = 48 : minuit, 0 MW");
-
-    std::cout << "\n--- Etape 3 : nuages ---\n";
-    nuagesTest = 0.25f;
-    verifier(proche(s.p_disp(12, sc), 37.5), "midi, 25 % de nuages : 37.5 MW");
-    nuagesTest = 1.0f;
-    verifier(proche(s.p_disp(12, sc), 0.0), "midi, ciel couvert : 0 MW");
-
-    std::cout << "\n--- Etape 4 : avec le code de NonPilotable ---\n";
-    nuagesTest = 0.0f;
-    s.calculerDisponible(12, sc);
-    s.ecreter(Power(35.0));
-    verifier(proche(s.p_inj_actuelle(), 35.0), "ecrete a 35 : injecte 35 MW");
-    verifier(proche(s.getPecr(), 15.0), "ecrete a 35 : perd 15 MW");
+    // Sur la semaine, la demande reste entre 16 et 40 MW. Sur un jour, le cosinus
+    // se compense : il reste 24 * 40 * 0.7 = 672 MWh.
+    bool bornee = true;
+    for (int t = 0; t < 168; ++t)
+    {
+        const double d = q.demande(t).getValue();
+        if (d < 16.0 - 1e-4 || d > 40.0 + 1e-4)
+            bornee = false;
+    }
+    verifier(bornee, "168 pas : toujours entre 16 et 40 MW");
+    Power total;
+    for (int t = 0; t < 24; ++t)
+        total += q.demande(t);
+    verifier(proche(total, 672.0), "total d'une journee : 672");
 }
 
 // =================================================================
-//  TEST D'EOLIEN
+//  TEST D'USINE
 // =================================================================
-// Sous 3 m/s : rien. De 3 à 12 : pmax * ((v - 3) / 9)^3. De 12 à 25 : pmax.
-// Au-dessus de 25 : l'éolienne s'arrête par sécurité.
-void testEolien()
+// Pleine demande en semaine de 6 h à 22 h (exclu), 30 % le reste du temps.
+void testUsine()
 {
-    const Scenario sc;
-    // W1 dans Réseau.txt : 40 MW maximum.
-    Eolien w("W1", Power(40.0));
+    // F1 dans Réseau.txt : base de 30 MW, priorité 3.
+    const Usine u("F1", Power(30.0), 3);
+    verifier(u.getNom() == "F1", "le nom est F1");
+    verifier(u.getPriorite() == 3, "la priorite est 3");
 
-    std::cout << "\n--- Etape 1 : vent trop faible ---\n";
-    verifier(w.getNom() == "W1", "le nom est W1");
-    verifier(!w.pilotable(), "il n'est pas pilotable");
-    ventTest = 0.0f;
-    verifier(proche(w.p_disp(0, sc), 0.0), "0 m/s : 0 MW");
-    // Sans le premier if, le cube serait négatif et Power lancerait une exception.
-    ventTest = 2.5f;
-    verifier(proche(w.p_disp(0, sc), 0.0), "2.5 m/s : 0 MW");
-    ventTest = 3.0f;
-    verifier(proche(w.p_disp(0, sc), 0.0), "3 m/s : demarrage, 0 MW");
+    std::cout << "\n--- Etape 1 : lundi ---\n";
+    verifier(proche(u.demande(0), 9.0), "0 h : 30 * 0.3 = 9 MW");
+    verifier(proche(u.demande(5), 9.0), "5 h : pas encore ouverte, 9 MW");
+    verifier(proche(u.demande(6), 30.0), "6 h : ouverture, 30 MW");
+    verifier(proche(u.demande(21), 30.0), "21 h : encore ouverte, 30 MW");
+    verifier(proche(u.demande(22), 9.0), "22 h : fermeture, 9 MW");
 
-    // À mi-chemin entre 3 et 12, on a 0.5^3 = 0.125, et non la moitié de pmax.
-    std::cout << "\n--- Etape 2 : montee en puissance ---\n";
-    ventTest = 7.5f;
-    verifier(proche(w.p_disp(0, sc), 5.0), "7.5 m/s : 40 * 0.125 = 5 MW");
+    // Le jour vaut t / 24 : 4 pour vendredi, 5 pour samedi, 6 pour dimanche.
+    std::cout << "\n--- Etape 2 : week-end ---\n";
+    verifier(proche(u.demande(4 * 24 + 12), 30.0), "vendredi midi : 30 MW");
+    verifier(proche(u.demande(5 * 24 + 12), 9.0), "samedi midi : 9 MW");
+    verifier(proche(u.demande(6 * 24 + 12), 9.0), "dimanche midi : 9 MW");
+    verifier(proche(u.demande(7 * 24 + 12), 30.0), "lundi suivant, midi : 30 MW");
 
-    std::cout << "\n--- Etape 3 : pleine puissance ---\n";
-    ventTest = 12.0f;
-    verifier(proche(w.p_disp(0, sc), 40.0), "12 m/s : pmax, 40 MW");
-    ventTest = 18.0f;
-    verifier(proche(w.p_disp(0, sc), 40.0), "18 m/s : pmax, 40 MW");
-    ventTest = 25.0f;
-    verifier(proche(w.p_disp(0, sc), 40.0), "25 m/s : encore pmax, 40 MW");
+    // Les erreurs se cachent souvent là où le jour et l'heure changent ensemble.
+    std::cout << "\n--- Etape 3 : limites du week-end ---\n";
+    verifier(proche(u.demande(4 * 24 + 21), 30.0), "vendredi 21 h : encore ouverte, 30 MW");
+    verifier(proche(u.demande(4 * 24 + 22), 9.0), "vendredi 22 h : fermeture, 9 MW");
+    verifier(proche(u.demande(5 * 24), 9.0), "samedi 0 h : 9 MW");
+    verifier(proche(u.demande(5 * 24 + 6), 9.0), "samedi 6 h : pas d'ouverture, 9 MW");
+    verifier(proche(u.demande(167), 9.0), "t = 167 : dernier pas, dimanche 23 h, 9 MW");
+    verifier(proche(u.demande(7 * 24 + 6), 30.0), "lundi suivant, 6 h : ouverture, 30 MW");
 
-    std::cout << "\n--- Etape 4 : arret de securite ---\n";
-    ventTest = 25.5f;
-    verifier(proche(w.p_disp(0, sc), 0.0), "25.5 m/s : 0 MW");
+    // 5 jours * 16 h = 80 h ouvertes et 88 h fermées : 80 * 30 + 88 * 9 = 3192.
+    Power total;
+    for (int t = 0; t < 168; ++t)
+        total += u.demande(t);
+    verifier(proche(total, 3192.0), "total de la semaine : 3192");
+}
 
-    // Le réseau verra l'éolienne comme un Producteur ou un Node.
-    std::cout << "\n--- Etape 5 : polymorphisme ---\n";
-    ventTest = 7.5f;
-    const Producteur &p = w;
-    verifier(proche(p.p_disp(0, sc), 5.0), "p_disp appelee via un Producteur");
-    std::unique_ptr<Node> noeud = std::make_unique<Eolien>("W2", Power(40.0));
-    verifier(noeud->getNom() == "W2", "acces au nom via un Node");
+// =================================================================
+//  TEST D'HOPITAL
+// =================================================================
+void testHopital()
+{
+    // HO1 dans Réseau.txt : base de 8 MW, priorité 1.
+    Hopital h("HO1", Power(8.0), 1);
+    verifier(h.getNom() == "HO1", "le nom est HO1");
+    verifier(h.getPriorite() == 1, "la priorite est 1");
+    verifier(proche(h.demande(3), 8.0), "3 h : 8 MW");
+    verifier(proche(h.demande(12), 8.0), "12 h : 8 MW");
+    verifier(proche(h.demande(5 * 24 + 12), 8.0), "samedi midi : 8 MW");
+    bool constante = true;
+    for (int t = 0; t < 168; ++t)
+    {
+        if (!proche(h.demande(t), 8.0))
+            constante = false;
+    }
+    verifier(constante, "168 pas : toujours 8 MW");
+
+    // Le réseau verra l'hôpital comme un Consommateur ou un Node.
+    std::cout << "\n--- Polymorphisme ---\n";
+    Consommateur &c = h;
+    c.calculerDemande(12);
+    c.setDelestage(Power(3.0));
+    verifier(proche(c.demandeServie(), 5.0), "demande 8, deleste 3 : 5 MW servis");
+    std::unique_ptr<Node> noeud = std::make_unique<Hopital>("HO2", Power(8.0), 1);
+    verifier(noeud->getNom() == "HO2", "acces au nom via un Node");
+}
+
+// =================================================================
+//  TEST DES TROIS CONSOMMATEURS ENSEMBLE
+// =================================================================
+// Le réseau parcourra ses consommateurs sans connaître leur type : chacun doit
+// répondre avec son propre profil.
+Power demandeTotale(Consommateur *const consommateurs[], int nombre, int t)
+{
+    Power total;
+    for (int i = 0; i < nombre; ++i)
+    {
+        consommateurs[i]->calculerDemande(t);
+        total += consommateurs[i]->getDemande();
+    }
+    return total;
+}
+
+void testEnsemble()
+{
+    QuartierResidentiel q("H1", Power(40.0), 2);
+    Usine u("F1", Power(30.0), 3);
+    Hopital h("HO1", Power(8.0), 1);
+    Consommateur *const tous[] = {&q, &u, &h};
+
+    std::cout << "\n--- Etape 1 : demande totale ---\n";
+    verifier(proche(demandeTotale(tous, 3, 7), 54.0), "lundi 7 h : 16 + 30 + 8 = 54 MW");
+    verifier(proche(demandeTotale(tous, 3, 5 * 24 + 13), 45.0), "samedi 13 h : 28 + 9 + 8 = 45 MW");
+    verifier(proche(demandeTotale(tous, 3, 19), 78.0), "lundi 19 h : 40 + 30 + 8 = 78 MW");
+
+    // Il manque 35 MW à 19 h. On déleste à la main, de la priorité 3 à la 1 :
+    // setDelestage se limite seul à la demande, le reste passe au suivant.
+    std::cout << "\n--- Etape 2 : deficit de 35 MW ---\n";
+    Power deficit(35.0);
+    Consommateur *const ordre[] = {&u, &q, &h};
+    for (Consommateur *c : ordre)
+    {
+        c->setDelestage(deficit);
+        deficit -= c->getDelestage();
+    }
+    verifier(proche(deficit, 0.0), "le deficit est entierement couvert");
+    verifier(proche(u.demandeServie(), 0.0), "usine (priorite 3) : coupee, 0 MW servi");
+    verifier(proche(q.demandeServie(), 35.0), "quartier (priorite 2) : 40 - 5 = 35 MW servis");
+    verifier(proche(h.demandeServie(), 8.0), "hopital (priorite 1) : protege, 8 MW servis");
 }
 
 int main()
 {
-    std::cout << "\n===== NONPILOTABLE =====\n";
-    testNonPilotable();
+    std::cout << "\n===== CONSOMMATEUR =====\n";
+    testConsommateur();
 
-    std::cout << "\n===== SOLAIRE =====\n";
-    testSolaire();
+    std::cout << "\n===== QUARTIER RESIDENTIEL =====\n";
+    testQuartierResidentiel();
 
-    std::cout << "\n===== EOLIEN =====\n";
-    testEolien();
+    std::cout << "\n===== USINE =====\n";
+    testUsine();
+
+    std::cout << "\n===== HOPITAL =====\n";
+    testHopital();
+
+    std::cout << "\n===== LES TROIS ENSEMBLE =====\n";
+    testEnsemble();
 
     std::cout << '\n'
               << echecs << " echec(s)\n";
