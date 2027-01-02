@@ -40,6 +40,7 @@ reseau-electrique/
 ├── simulation/          orchestration (Simulation, Scenario, Report)
 │   ├── hpp/             déclarations des classes (.hpp)
 │   └── cpp/             implémentations (.cpp)
+├── test/                tests des classes terminées, un fichier par classe
 └── assets/              polices SFML, images
 
 ## Choix de conception
