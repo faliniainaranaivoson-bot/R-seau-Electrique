@@ -1,12 +1,20 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.28)
 project(reseau_electrique CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Pour configurer SFML via vcpkg sous Windows :
-# cmake -DCMAKE_TOOLCHAIN_FILE=<path>/vcpkg/scripts/buildsystems/vcpkg.cmake ..
-find_package(SFML 3 COMPONENTS Graphics Window System REQUIRED)
+# SFML 3 est téléchargée et compilée automatiquement : rien à installer.
+# La première fois est longue (plusieurs minutes), ensuite c'est rapide.
+include(FetchContent)
+set(FETCHCONTENT_QUIET OFF)
+FetchContent_Declare(SFML
+    GIT_REPOSITORY https://github.com/SFML/SFML.git
+    GIT_TAG 3.1.0
+    GIT_SHALLOW ON
+    EXCLUDE_FROM_ALL
+    SYSTEM)
+FetchContent_MakeAvailable(SFML)
 
 file(GLOB_RECURSE SOURCES
     "commun/cpp/*.cpp"
@@ -15,13 +23,17 @@ file(GLOB_RECURSE SOURCES
     "strategies/cpp/*.cpp"
     "simulation/cpp/*.cpp"
     "interface/cpp/*.cpp"
-    "main.cpp"
 )
 
-add_executable(${PROJECT_NAME} ${SOURCES})
+# Toutes les classes du projet, partagées par les deux programmes
+add_library(simulateur STATIC ${SOURCES})
+target_include_directories(simulateur PUBLIC ${CMAKE_SOURCE_DIR})
+target_link_libraries(simulateur PUBLIC SFML::Graphics)
 
-target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR})
+# Programme principal
+add_executable(${PROJECT_NAME} main.cpp)
+target_link_libraries(${PROJECT_NAME} PRIVATE simulateur)
 
-target_link_libraries(${PROJECT_NAME}
-    PRIVATE SFML::Graphics SFML::Window SFML::System
-)
+# Démonstration de l'affichage
+add_executable(demo_vue demo_vue.cpp)
+target_link_libraries(demo_vue PRIVATE simulateur)

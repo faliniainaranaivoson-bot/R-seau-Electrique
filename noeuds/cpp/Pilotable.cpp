@@ -39,6 +39,13 @@ namespace pg
         return (p_inj * dt).getValue() * emis;
     }
 
+    // Puissance max atteignable à ce pas : limitée par la rampe et par pmax.
+    // Ne dépend ni de l'heure ni de la météo, d'où les paramètres sans nom.
+    Power Pilotable::p_disp(int, const Scenario &) const
+    {
+        return std::min(pmax, p_precedente + rampe);
+    }
+
     void Pilotable::setConsigne(Power cible)
     {
         // Power bas = std::max(Power(0.0), p_precedente - rampe);

@@ -230,4 +230,27 @@ void testBatterie()
     verifier(procheDouble(i.injectionNette(), -10.0), "charge a 10 -> injection nette de -10");
     i.setDecharge(Power(15.0), dt);
     verifier(procheDouble(i.injectionNette(), 15.0), "decharge a 15 -> injection nette de +15");
+
+    // =================================================================
+    //  ÉTAPE 10 : REVENIR AU DÉBUT
+    // =================================================================
+    // reset() doit remettre le stock de départ (50) et arrêter la batterie.
+    std::cout << "\n--- Etape 10 : reset ---\n";
+    Batterie r("B8", Power(25.0), Energy(100.0), Energy(50.0));
+    r.setCharge(Power(10.0), dt);
+    r.avancerPas(dt);
+    verifier(proche(r.Etat(), 59.0), "apres une charge : 59 MWh");
+    r.reset();
+    verifier(proche(r.Etat(), 50.0), "reset apres une charge : retour a 50 MWh");
+    verifier(proche(r.getPch(), 0.0), "reset : puissance de charge nulle");
+
+    r.setDecharge(Power(9.0), dt);
+    r.avancerPas(dt);
+    r.reset();
+    verifier(proche(r.Etat(), 50.0), "reset apres une decharge : retour a 50 MWh");
+    verifier(proche(r.getPdis(), 0.0), "reset : puissance de decharge nulle");
+
+    // Sans consigne, avancer d'un pas ne doit plus rien changer.
+    r.avancerPas(dt);
+    verifier(proche(r.Etat(), 50.0), "apres reset, un pas au repos : toujours 50 MWh");
 }

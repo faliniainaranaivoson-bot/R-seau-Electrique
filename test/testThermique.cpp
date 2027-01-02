@@ -63,4 +63,12 @@ void testThermique()
     verifier(p.pilotable(), "pilotable vue comme un Producteur");
     std::unique_ptr<Node> noeud = std::make_unique<ThermiqueTest>("C2", Power(30.0), Power(0.0), Power(5.0), 40.0, 0.95);
     verifier(noeud->getNom() == "C2", "acces au nom via un Node");
+
+    // Ici on crée une vraie Thermique, sans passer par ThermiqueTest.
+    // C3 part de 10 avec une rampe de 5.
+    std::cout << "\n--- Etape 3 : puissance disponible ---\n";
+    const Scenario sc;
+    const Thermique c3("C3", Power(30.0), Power(10.0), Power(5.0), 40.0, 0.95);
+    const Producteur &p3 = c3;
+    verifier(proche(p3.p_disp(0, sc), 15.0), "initiale 10 + rampe 5 : 15 MW disponibles");
 }

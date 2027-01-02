@@ -190,4 +190,30 @@ void testPilotable()
     demarrage.setConsigne(Power(10.0));
     std::cerr.rdbuf(ancien);
     verifier(messages.str().empty(), "demarrage normal : aucun message d'erreur");
+
+    // =================================================================
+    //  ÉTAPE 8 : PUISSANCE DISPONIBLE
+    // =================================================================
+    // C'est le maximum atteignable à ce pas : min(pmax, p_precedente + rampe).
+    // PilotableTest redéfinit p_disp : on écrit Pilotable::p_disp pour tester la
+    // vraie version.
+    std::cout << "\n--- Etape 8 : puissance disponible ---\n";
+    const Scenario sc;
+    PilotableTest d("F7", Power(60.0), Power(0.0), Power(25.0), 90.0, 0.4);
+    verifier(proche(d.Pilotable::p_disp(0, sc), 25.0), "a l'arret : 0 + 25 = 25 MW");
+
+    // Tant que le pas n'est pas validé par avancer(), le disponible ne bouge pas.
+    d.setConsigne(Power(25.0));
+    verifier(proche(d.Pilotable::p_disp(0, sc), 25.0), "consigne sans avancer : toujours 25 MW");
+    d.avancer();
+    verifier(proche(d.Pilotable::p_disp(1, sc), 50.0), "pas suivant : 25 + 25 = 50 MW");
+
+    // Demander plus que le disponible doit donner exactement le disponible.
+    d.setConsigne(Power(1000.0));
+    verifier(proche(d.p_inj_actuelle(), 50.0), "consigne de 1000 -> injecte le disponible, 50 MW");
+    d.avancer();
+    verifier(proche(d.Pilotable::p_disp(2, sc), 60.0), "50 + 25 = 75 -> limitee a pmax = 60 MW");
+
+    d.reset();
+    verifier(proche(d.Pilotable::p_disp(0, sc), 25.0), "apres reset : de nouveau 25 MW");
 }

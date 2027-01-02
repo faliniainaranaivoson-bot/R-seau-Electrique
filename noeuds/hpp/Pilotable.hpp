@@ -18,7 +18,7 @@ namespace pg
 
     public:
         bool pilotable() const override;
-        // Power p_disp(int t, Scenario &sc) override;
+        Power p_disp(int t, const Scenario &sc) const override;
         void setConsigne(Power cible);
         double coutInstant(Duration dt) const;
         double emissionInstant(Duration dt) const;
