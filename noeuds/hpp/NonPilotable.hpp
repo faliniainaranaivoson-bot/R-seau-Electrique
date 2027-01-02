@@ -5,17 +5,24 @@
 
 namespace pg
 {
-    // TODO: à préciser - visibilités absentes de l'UML
-    // TODO: à préciser - redéfinition de pilotable() absente de l'UML
+    class Scenario;
+
     class NonPilotable : public Producteur
     {
     protected:
-        Power Pdisp;
-        Power Pecr;
+        Power p_disponible;
+        Power p_ecr;
+        // constructeur reservé aux classes filles
+        NonPilotable(const std::string &n, Power max);
 
     public:
-        // TODO: à préciser - paramètres et type de retour (l'UML indique écrêter (set))
-        void ecreter();
+        bool pilotable() const override;
+        Power p_disp(int t, const Scenario &sc) const override = 0;
+        void calculerDisponible(int t, const Scenario &sc);
+        void ecreter(Power cible);
+        void reset();
+        Power getPdisp() const;
+        Power getPecr() const;
         virtual ~NonPilotable() = default;
     };
 }

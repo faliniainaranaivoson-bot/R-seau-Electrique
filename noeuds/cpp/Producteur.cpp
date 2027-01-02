@@ -3,7 +3,7 @@
 
 namespace pg
 {
-    Producteur::Producteur(std::string n, Power p) : Node(n), pmax(p), p_inj{0} {}
+    Producteur::Producteur(const std::string &n, Power p) : Node(n), pmax(p), p_inj{0} {}
 
     void Producteur::setInjection(Power p)
     {
@@ -19,4 +19,6 @@ namespace pg
     {
         return p_inj;
     }
+
+    double Producteur::injectionNette() const { return p_inj.getValue(); }
 }

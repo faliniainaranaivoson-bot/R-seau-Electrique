@@ -1,94 +1,46 @@
-// Tests des classes déjà terminées : Quantity et Batterie.
-// Ce fichier est un programme à part, avec son propre main. Il ne faut donc pas
-// le compiler avec main.cpp, qui contient le test de la classe en cours.
-//
-// Pour le lancer, depuis la racine du projet :
-//   g++ -std=c++17 -I. tests.cpp noeuds/cpp/Node.cpp noeuds/cpp/Batterie.cpp -o tests.exe
-//   .\tests.exe
-
-#include <cmath>    // std::abs
-#include <iostream> // std::cout
-#include <memory>   // std::unique_ptr
+#include <iostream>
+#include <memory>
+#include <stdexcept>
 #include "commun/hpp/Quantity.hpp"
 #include "noeuds/hpp/Batterie.hpp"
+#include "noeuds/hpp/Node.hpp"
+#include "test/outils.hpp"
 
-// Ces using évitent d'écrire pg:: devant chaque type.
 using pg::Batterie;
 using pg::Duration;
 using pg::Energy;
 using pg::Node;
 using pg::Power;
 
-// =================================================================
-//  OUTILS DE TEST
-// =================================================================
-// Compte les tests ratés. Une variable globale est tolérée dans ce fichier
-// de test, mais pas dans le simulateur.
-int echecs = 0;
-
-// Affiche [OK] si la condition est vraie, [ECHEC] sinon, et compte les échecs
-// pour le bilan final.
-void verifier(bool condition, const char *nom)
+// Renvoie true si Power refuse cette valeur avec une exception.
+// Sans le catch, l'exception arrêterait tout le programme.
+static bool puissanceRefusee(double valeur)
 {
-    std::cout << (condition ? "[OK]    " : "[ECHEC] ") << nom << '\n';
-    if (!condition)
-        ++echecs;
+    try
+    {
+        Power p(valeur);
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
 }
 
-// Compare une quantité à une valeur attendue avec une petite tolérance.
-// On n'utilise pas ==, car 0.9 ne s'écrit pas exactement en binaire : un calcul
-// qui devrait donner 59 peut donner 58.9999998.
-// Le template permet d'utiliser la fonction avec Power, Energy et Duration.
-template <class Tag>
-bool proche(const pg::Quantity<Tag> &q, double attendu)
+// Même principe pour une batterie de 100 MWh, selon son stock initial.
+static bool batterieRefusee(double stockInitial)
 {
-    return std::abs(q.getValue() - attendu) < 1e-4;
-}
-
-// =================================================================
-//  TEST DE QUANTITY
-// =================================================================
-void testQuantity()
-{
-    const Power zero;
-    const Power a(30.0);
-    const Power b(20.0);
-
-    verifier(zero == Power(0.0), "constructeur par defaut");
-
-    verifier(a + b == Power(50.0), "a + b");
-    verifier(a - b == Power(10.0), "a - b");
-    verifier(a * 2.0 == Power(60.0), "a * 2");
-    verifier(a / 2.0 == Power(15.0), "a / 2");
-    verifier(a == Power(30.0), "a non modifie");
-
-    Power c(10.0);
-    c += a;
-    verifier(c == Power(40.0), "+=");
-    c -= b;
-    verifier(c == Power(20.0), "-=");
-    c *= 3.0;
-    verifier(c == Power(60.0), "*=");
-    c /= 4.0;
-    verifier(c == Power(15.0), "/=");
-
-    verifier(a != b, "!=");
-    verifier(b < a, "<");
-    verifier(a > b, ">");
-    verifier(a <= a, "<=");
-    verifier(a >= b, ">=");
-
-    const Duration dt(2.0);
-    const Energy e = a * dt;
-    verifier(e == Energy(60.0), "Power * Duration = Energy");
-
-    std::cout << "Affichage : " << a << " MW, " << e << " MWh\n";
-
-    // Chaque ligne doit REFUSER de compiler : decommente-les une par une.
-    // Power p = 50.0;
-    // auto x = a + e;
-    // bool y = (a < e);
-    // auto z = a * b;
+    try
+    {
+        Batterie b("F1", Power(25.0), Energy(100.0), Energy(stockInitial));
+    }
+    catch (const std::invalid_argument &e)
+    {
+        std::cout << "exception recue : " << e.what() << '\n';
+        return true;
+    }
+    return false;
 }
 
 // =================================================================
@@ -228,20 +180,18 @@ void testBatterie()
     // =================================================================
     //  ÉTAPE 7 : REFUSER LES VALEURS NÉGATIVES
     // =================================================================
-    // Le constructeur de Quantity remplace une valeur négative par 0 et affiche
-    // un message. Les messages d'erreur sont donc normaux dans cette étape.
-    std::cout << "\n--- Etape 7 : valeurs negatives (messages d'erreur attendus) ---\n";
-    const Power negative(-5.0);
-    std::cout << '\n';
-    verifier(proche(negative, 0.0), "Power(-5) vaut 0");
+    // Créer une quantité négative est une erreur : le constructeur de Quantity
+    // lance une exception. Zéro reste une valeur valide.
+    std::cout << "\n--- Etape 7 : valeurs negatives ---\n";
+    verifier(puissanceRefusee(-5.0), "Power(-5) refusee");
+    verifier(!puissanceRefusee(0.0), "Power(0) acceptee");
 
-    // operator- crée son résultat avec le constructeur : -20 devient donc 0.
+    // Une soustraction n'est pas une erreur de saisie : elle ne lance pas
+    // d'exception, mais son résultat s'arrête à 0.
     const Power difference = Power(10.0) - Power(30.0);
-    std::cout << '\n';
     verifier(proche(difference, 0.0), "10 - 30 vaut 0");
 
-    // operator-= modifie value directement, sans passer par le constructeur.
-    // Il fait donc sa propre vérification, sans afficher de message.
+    // operator-= suit la même règle (operator- l'utilise pour son calcul).
     Power p(10.0);
     p -= Power(30.0);
     // std::cout << p;
@@ -253,10 +203,11 @@ void testBatterie()
     // Quoi qu'il arrive, le stock doit rester inférieur ou égal à la capacité.
     std::cout << "\n--- Etape 8 : failles connues ---\n";
 
-    // Le stock de départ (150) dépasse la capacité (100) : le constructeur doit
-    // le ramener à 100 et afficher un message.
-    Batterie tropPleine("F1", Power(25.0), Energy(100.0), Energy(150.0));
-    verifier(tropPleine.Etat().getValue() <= 100.0, "stock initial 150 ramene a la capacite");
+    // Un stock de départ supérieur à la capacité (100) est impossible : le
+    // constructeur lance une exception. Un stock égal à la capacité est valide.
+    verifier(batterieRefusee(150.0), "stock initial 150 refuse");
+    verifier(batterieRefusee(-10.0), "stock initial negatif refuse");
+    verifier(!batterieRefusee(100.0), "stock initial 100 = capacite accepte");
 
     // p_ch est calculée pour remplir la batterie en un seul pas. Si on avance une
     // deuxième fois sans rappeler setCharge, p_ch n'a pas changé : avancerPas doit
@@ -267,19 +218,39 @@ void testBatterie()
     deuxPas.avancerPas(dt);
     std::cout << deuxPas.Etat().getValue() << "\n";
     verifier(deuxPas.Etat().getValue() <= 100.0 + 1e-4, "deux pas de suite : stock <= capacite");
-}
 
-int main()
-{
-    std::cout << "\n===== QUANTITY =====\n";
-    testQuantity();
+    // =================================================================
+    //  ÉTAPE 9 : INJECTION NETTE
+    // =================================================================
+    // Vue du réseau : positive en décharge, négative en charge.
+    std::cout << "\n--- Etape 9 : injection nette ---\n";
+    Batterie i("B7", Power(25.0), Energy(100.0), Energy(50.0));
+    verifier(procheDouble(i.injectionNette(), 0.0), "au repos -> injection nette nulle");
+    i.setCharge(Power(10.0), dt);
+    verifier(procheDouble(i.injectionNette(), -10.0), "charge a 10 -> injection nette de -10");
+    i.setDecharge(Power(15.0), dt);
+    verifier(procheDouble(i.injectionNette(), 15.0), "decharge a 15 -> injection nette de +15");
 
-    std::cout << "\n===== BATTERIE =====\n";
-    testBatterie();
+    // =================================================================
+    //  ÉTAPE 10 : REVENIR AU DÉBUT
+    // =================================================================
+    // reset() doit remettre le stock de départ (50) et arrêter la batterie.
+    std::cout << "\n--- Etape 10 : reset ---\n";
+    Batterie r("B8", Power(25.0), Energy(100.0), Energy(50.0));
+    r.setCharge(Power(10.0), dt);
+    r.avancerPas(dt);
+    verifier(proche(r.Etat(), 59.0), "apres une charge : 59 MWh");
+    r.reset();
+    verifier(proche(r.Etat(), 50.0), "reset apres une charge : retour a 50 MWh");
+    verifier(proche(r.getPch(), 0.0), "reset : puissance de charge nulle");
 
-    std::cout << '\n'
-              << echecs << " echec(s)\n";
-    // Par convention, 0 signifie que tout va bien. Toute autre valeur signale
-    // au moins un échec.
-    return echecs == 0 ? 0 : 1;
+    r.setDecharge(Power(9.0), dt);
+    r.avancerPas(dt);
+    r.reset();
+    verifier(proche(r.Etat(), 50.0), "reset apres une decharge : retour a 50 MWh");
+    verifier(proche(r.getPdis(), 0.0), "reset : puissance de decharge nulle");
+
+    // Sans consigne, avancer d'un pas ne doit plus rien changer.
+    r.avancerPas(dt);
+    verifier(proche(r.Etat(), 50.0), "apres reset, un pas au repos : toujours 50 MWh");
 }

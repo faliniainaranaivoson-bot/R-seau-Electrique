@@ -8,6 +8,7 @@ namespace pg
     class QuartierResidentiel : public Consommateur
     {
     public:
-        Power dmd(int t) override;
+        QuartierResidentiel(const std::string &n, Power base, int priorite);
+        Power demande(int t) const override;
     };
 }

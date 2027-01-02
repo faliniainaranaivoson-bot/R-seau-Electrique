@@ -8,6 +8,7 @@ namespace pg
     class Hopital : public Consommateur
     {
     public:
-        Power dmd(int t) override;
+        Hopital(const std::string &n, Power base, int priorite);
+        Power demande(int) const override;
     };
 }

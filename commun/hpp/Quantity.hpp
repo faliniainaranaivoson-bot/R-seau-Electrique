@@ -2,6 +2,7 @@
 
 #include <ostream>
 #include <iostream>
+#include <stdexcept>
 namespace pg
 {
     struct PowerTag
@@ -22,16 +23,13 @@ namespace pg
 
     public:
         Quantity() : value(0.0) {}
-        explicit Quantity(double v)
+        explicit Quantity(double v) : value(v)
         {
             if (v < 0)
             {
-                std::cerr << "La valeur ne peut pas être négatif";
-                value = 0;
-                return;
+                throw std::invalid_argument("Quantity : la valeur ne peut pas etre negative");
             }
-            value = v;
-        };
+        }
 
         // ~Quantity();
 
@@ -71,7 +69,9 @@ namespace pg
     template <class Tag>
     Quantity<Tag> Quantity<Tag>::operator-(const Quantity<Tag> &autre) const
     {
-        return Quantity<Tag>(value - autre.value);
+        // passe par -= : le resultat s'arrete a 0, sans lancer d'exception
+        Quantity<Tag> resultat(*this);
+        return resultat -= autre;
     }
 
     template <class Tag>
@@ -83,6 +83,11 @@ namespace pg
     template <class Tag>
     Quantity<Tag> Quantity<Tag>::operator/(double facteur) const
     {
+        if (facteur == 0)
+        {
+            std::cerr << "Le diviseur ne doit pas être null\n";
+            return Quantity<Tag>(0.0);
+        }
         return Quantity<Tag>(value / facteur);
     }
 
@@ -103,23 +108,16 @@ namespace pg
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator*=(double facteur)
     {
-        value *= facteur;
+        // passe par * : un facteur negatif lance une exception
+        *this = *this * facteur;
         return *this;
     }
 
     template <class Tag>
     Quantity<Tag> &Quantity<Tag>::operator/=(double facteur)
     {
-        if (facteur == 0)
-        {
-            std::cerr << "Le diviseur ne doit pas être null";
-            value = 0;
-        }
-        else
-        {
-            value /= facteur;
-        }
-
+        // passe par / : meme regle pour un diviseur nul ou negatif
+        *this = *this / facteur;
         return *this;
     }
 
