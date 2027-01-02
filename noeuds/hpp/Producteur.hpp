@@ -19,6 +19,7 @@ namespace pg
         virtual bool pilotable() const = 0;
         Power p_inj_actuelle() const;
         void setInjection(Power p);
+        double injectionNette() const override; // positive : fournit au réseau
         virtual ~Producteur() = default;
     };
 

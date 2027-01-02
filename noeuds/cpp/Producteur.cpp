@@ -19,4 +19,6 @@ namespace pg
     {
         return p_inj;
     }
+
+    double Producteur::injectionNette() const { return p_inj.getValue(); }
 }

@@ -24,6 +24,7 @@ namespace pg
         Power getDemande() const;
         Power getDelestage() const;
         int getPriorite() const;
+        double injectionNette() const override; // négative : prend au réseau
         virtual ~Consommateur() = default;
     };
 }

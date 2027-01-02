@@ -23,5 +23,7 @@ namespace pg
         Energy Etat() const { return e_courant; };
         Power getPch() const { return p_ch; };
         Power getPdis() const { return p_dis; };
+        // positive en décharge, négative en charge
+        double injectionNette() const override { return p_dis.getValue() - p_ch.getValue(); }
     };
 }

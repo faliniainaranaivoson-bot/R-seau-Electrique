@@ -218,4 +218,16 @@ void testBatterie()
     deuxPas.avancerPas(dt);
     std::cout << deuxPas.Etat().getValue() << "\n";
     verifier(deuxPas.Etat().getValue() <= 100.0 + 1e-4, "deux pas de suite : stock <= capacite");
+
+    // =================================================================
+    //  ÉTAPE 9 : INJECTION NETTE
+    // =================================================================
+    // Vue du réseau : positive en décharge, négative en charge.
+    std::cout << "\n--- Etape 9 : injection nette ---\n";
+    Batterie i("B7", Power(25.0), Energy(100.0), Energy(50.0));
+    verifier(procheDouble(i.injectionNette(), 0.0), "au repos -> injection nette nulle");
+    i.setCharge(Power(10.0), dt);
+    verifier(procheDouble(i.injectionNette(), -10.0), "charge a 10 -> injection nette de -10");
+    i.setDecharge(Power(15.0), dt);
+    verifier(procheDouble(i.injectionNette(), 15.0), "decharge a 15 -> injection nette de +15");
 }

@@ -120,4 +120,14 @@ void testConsommateur()
     autre.calculerDemande(0);
     n.setDelestage(Power(5.0));
     verifier(proche(autre.demandeServie(), 25.0), "delester X2 ne change pas X3");
+
+    // Grid l'utilise pour calculer les flux. Un consommateur prend : négatif.
+    std::cout << "\n--- Etape 8 : injection nette ---\n";
+    ConsommateurTest i("X4", Power(40.0), 2);
+    verifier(procheDouble(i.injectionNette(), 0.0), "avant calculerDemande -> injection nette nulle");
+    i.calculerDemande(0);
+    verifier(procheDouble(i.injectionNette(), -40.0), "demande 40 -> injection nette de -40");
+    // C'est la demande servie qui compte, pas la demande théorique.
+    i.setDelestage(Power(15.0));
+    verifier(procheDouble(i.injectionNette(), -25.0), "deleste 15 -> injection nette de -25");
 }

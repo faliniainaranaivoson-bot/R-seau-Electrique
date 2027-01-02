@@ -142,4 +142,14 @@ void testProducteur()
     }
 
     // p_disp n'est pas testée ici : elle dépend de chaque classe fille.
+
+    // =================================================================
+    //  ÉTAPE 7 : INJECTION NETTE
+    // =================================================================
+    // Grid l'utilise pour calculer les flux. Un producteur fournit : positif.
+    std::cout << "\n--- Etape 7 : injection nette ---\n";
+    s.setInjection(Power(20.0));
+    verifier(procheDouble(s.injectionNette(), 20.0), "injecte 20 -> injection nette de +20");
+    s.setInjection(Power(0.0));
+    verifier(procheDouble(s.injectionNette(), 0.0), "a l'arret -> injection nette nulle");
 }

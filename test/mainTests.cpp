@@ -23,6 +23,7 @@ void testQuartierResidentiel();
 void testUsine();
 void testHopital();
 void testEnsembleConsommateurs();
+void testFlux();
 
 int main()
 {
@@ -64,6 +65,9 @@ int main()
 
     std::cout << "\n===== LES TROIS ENSEMBLE =====\n";
     testEnsembleConsommateurs();
+
+    std::cout << "\n===== FLUX =====\n";
+    testFlux();
 
     std::cout << '\n'
               << echecs << " echec(s)\n";

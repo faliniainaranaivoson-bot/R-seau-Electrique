@@ -36,4 +36,7 @@ namespace pg
     Power Consommateur::getDelestage() const { return delestage; }
 
     int Consommateur::getPriorite() const { return priorite; }
+
+    // 0.0 - x et non -x, pour ne pas afficher "-0" quand rien n'est servi
+    double Consommateur::injectionNette() const { return 0.0 - demandeServie().getValue(); }
 }

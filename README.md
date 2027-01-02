@@ -9,7 +9,7 @@ TODO
 ## Prérequis
 - Windows 10/11
 - CMake ≥ 3.20
-- SFML 2.6 (installable via vcpkg : `vcpkg install sfml`)
+- SFML 3 (installable via vcpkg : `vcpkg install sfml`)
 - Visual Studio 2022 ou MinGW
 
 ## Compilation
