@@ -16,11 +16,16 @@ namespace pg
         Node* n1;
         Node* n2;
         Power flux;
-        float tau;
 
     public:
-        Power calcFlux();
-        float tauCharge();
-        bool surchargee();
+        Line(const std::string &nom, Node *n1, Node *n2, Power capacite);
+        void setFlux(double somme);
+        std::string getNom() const;
+        Node* getN1() const;
+        Node* getN2() const;
+        Power getCapacite() const;
+        Power getFlux() const;
+        double tauCharge() const; // flux / capacité
+        bool surchargee() const;
     };
 }
